@@ -41,8 +41,8 @@ int S_QaPreview = 0;
 [Setting category="Advanced" name="Debug overlay" description="Admin-only diagnostics: live plugin state and a button that writes one readable line to Openplanet.log."]
 bool S_Debug = false;
 
-[Setting category="Appearance" name="Show moon phase percent" description="Show the moon illumination percent on the calendar tiles."]
-bool S_ShowMoonPct = true;
+[Setting category="Appearance" name="Show snowflake colour token" description="Show the three-letter day colour token on the calendar tile."]
+bool S_ShowSnowflakeToken = true;
 
 [Setting category="Appearance" name="Show day details" description="Show the day details strip next to the calendar. Off = full-width calendar only."]
 bool S_ShowDayDetails = false;
@@ -62,7 +62,7 @@ int S_MapDayOverride = 0;
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "0.8.7-dev";
+const string PLUGIN_VERSION = "0.8.8-dev";
 
 // ---------------------------------------------------------------------------
 // Tuning

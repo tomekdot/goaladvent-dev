@@ -362,7 +362,7 @@ vec4 DayAccent(int day) {
 
 string DayTileIcon(int day) {
     if (day == DAY_COUNT) return Icons::Trophy;
-    if (IsOffDay(day)) return Icons::MoonO;
+    if (IsOffDay(day)) return Icons::SnowflakeO;
     if (IsPremiereDay(day)) return Icons::Star;
     if (g_opened[day - 1]) return Icons::CheckCircle;
     if (DayPlayableNow(day)) return Icons::FlagCheckered;
@@ -388,8 +388,8 @@ string DayTileStatus(int day, float tileW) {
        return "DONE | " + CpTierColourName(CpTier(BestCp(day)));
    }
     if (IsPremiereDay(day)) return "x2";
-    if (S_ShowMoonPct && tileW >= 40.0f * UiK()) {
-        return tostring(MoonIlluminationPct(day)) + "%";
+    if (S_ShowSnowflakeToken && tileW >= 40.0f * UiK()) {
+        return tostring(DayColourToken(day));
     }
     return "";
 }
@@ -511,12 +511,12 @@ void RenderDayGrid() {
             g_selectedDay = day;
             g_confirmReset = false;
         }
-        UI::SetItemTooltip(MoonPhaseName(day) + " | " +
-                           tostring(MoonIlluminationPct(day)) + "% lit\n" +
+        UI::SetItemTooltip("Snowflake " + DayColourToken(day) + " | " +
+                           DayColourName(day) + "\n" +
                            "Bounty: " + tostring(g_bountyCp[day - 1]) + " CP | " +
                            Text::StripFormatCodes(g_bountyHolder[day - 1]) + "\n" +
                            "Best: " + tostring(best) + " CP | " + CpTierLabel(tier) + "\n" +
-                           "Colour: " + DayColourName(day) + "\n" +
+                           "Snowflake: " + DayColourName(day) + "\n" +
                            "Milestone: " + MilestoneMineralFor(LastMilestone(best)) + "\n" +
                            MilestoneSummary(best) + "\n" +
                            g_hints[day - 1]);
@@ -621,7 +621,7 @@ void RenderDayDetails() {
     DetailLine("MINERAL", MilestoneMineralFor(LastMilestone(best)), TextMain());
     if (IsOffDay(day)) {
         DetailLine("PURSUIT BONUS", "20:00 CET (19:00 UTC)", Purple());
-        DetailLine("MOON", MoonPhaseName(day) + " | " + tostring(MoonIlluminationPct(day)) + "% lit", TextMain());
+        DetailLine("SNOWFLAKE", DayColourName(day) + " | rest night", DayColour(day));
         DetailLine("STREAK", "Protected | no race tonight", Emerald());
     } else {
         DetailLine("BOUNTY", tostring(g_bountyCp[day - 1]) + " CP | " +
@@ -632,7 +632,7 @@ void RenderDayDetails() {
                    " CP | gold " + tostring(GOLD_CP) + " CP", CpTierColour(tier));
         DetailLine("MILESTONE", "reached " + tostring(LastMilestone(best)) + " CP | " +
                    MilestoneText(best), Emerald());
-        DetailLine("MOON", MoonPhaseName(day) + " | " + tostring(MoonIlluminationPct(day)) + "% lit", TextMain());
+        DetailLine("SNOWFLAKE", DayColourName(day) + " | rest night", DayColour(day));
     }
     if (locked) {
         UI::TextDisabled("This gift opens on December " + tostring(day) + ".");
