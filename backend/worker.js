@@ -718,7 +718,7 @@ ${rows(events, ["created_at", "msg"])}</table></body></html>`;
       if (bountyChanged) {
         await pushEvent(
           env,
-          displayName + " stole the day " + day + " bounty from " +
+          displayName + " took the day " + day + " bounty from " +
             previousHolder + " with " + cpCount + " CP" + timeInfo +
             (bountyWon ? " (+" + BASE_BOUNTY_POINTS * mult + " pts)" : ""),
           {

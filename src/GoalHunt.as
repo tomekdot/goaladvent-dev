@@ -502,12 +502,10 @@ void ClaimBounty(int day, int cp) {
         AddBadge("BOUNTY-HUNTER");
     }
 
-    string msg = CleanNotifyText(LocalName() + " stole the day " + tostring(day) +
+    string msg = CleanNotifyText(LocalName() + " took the day " + tostring(day) +
                                  " bounty with " + tostring(cp) + " CP");
-    if (points > 0) {
-        ShowBanner("BOUNTY TAKEN: " + tostring(cp) + " CP, +" + tostring(points) + " pts");
-        PushFeed(msg);
-    }
+    // Bounty takeover: no banner/toast, the feed and the board show it.
+    PushFeed(msg);
     SaveProgress();
 }
 
