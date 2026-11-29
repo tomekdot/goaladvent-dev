@@ -41,7 +41,7 @@ int S_QaPreview = 0;
 [Setting category="Advanced" name="Debug overlay" description="Admin-only diagnostics: live plugin state and a button that writes one readable line to Openplanet.log."]
 bool S_Debug = false;
 
-[Setting category="Appearance" name="Show snowflake colour token" description="Show the three-letter day colour token on the calendar tile."]
+[Setting category="Appearance" name="Show snowflake colour token" description="Show the three-letter day colour token in the tile tooltip, never in the tile caption."]
 bool S_ShowSnowflakeToken = true;
 
 [Setting category="Appearance" name="Show day details" description="Show the day details strip next to the calendar. Off = full-width calendar only."]
@@ -62,7 +62,7 @@ int S_MapDayOverride = 0;
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "0.8.10-dev";
+const string PLUGIN_VERSION = "0.8.11-dev";
 
 // ---------------------------------------------------------------------------
 // Tuning
@@ -131,6 +131,21 @@ array<vec4> g_dayColoursRgb = {
 // Milestone minerals, aligned with g_cpMilestones below.
 array<string> g_milestoneMinerals = {
     "Quartz", "Garnet", "Topaz", "Ruby", "Sapphire", "Emerald", "Diamond"
+};
+// One fixed colour per milestone, parallel to g_milestoneMinerals and
+// g_cpMilestones. Names are display-only; the values mirror palette shades so
+// a milestone reads like a day colour without touching scoring or tile borders.
+array<string> g_milestoneColourNames = {
+    "Silver", "Crimson", "Gold", "Rose", "Azure", "Emerald", "Ice"
+};
+array<vec4> g_milestoneColours = {
+    vec4(0.900, 0.900, 0.920, 1.000),  // Silver  | Quartz
+    vec4(0.780, 0.320, 0.340, 1.000),  // Crimson | Garnet
+    vec4(0.930, 0.820, 0.550, 1.000),  // Gold    | Topaz
+    vec4(0.680, 0.411, 0.829, 1.000),  // Rose    | Ruby
+    vec4(0.411, 0.644, 0.829, 1.000),  // Azure   | Sapphire
+    vec4(0.360, 0.780, 0.520, 1.000),  // Emerald | Emerald
+    vec4(0.920, 0.960, 1.000, 1.000)   // Ice     | Diamond
 };
 // Server-locked colour index per day (0 = not claimed yet). The worker sets it
 // on the first 15 CP submit for that day; clients only mirror it.

@@ -49,6 +49,7 @@ string DebugStateLine() {
            " sentCp=" + tostring(g_lastSentCp) +
            " pending=" + tostring(g_submitPending) +
            " unlocked=" + tostring(DayUnlocked(g_selectedDay)) +
+           " snowflake=" + tostring(SnowflakeRevealed(g_selectedDay)) +
            " playable=" + tostring(DayPlayableNow(g_selectedDay)) +
            " opens=" + tostring(OpenedCount()) +
            " score=" + tostring(ScoreDays()) +

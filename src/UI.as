@@ -21,25 +21,60 @@ float UiScale() {
 // Geometry factor: 1.5 is the designed size, so 1.5 -> 1.0.
 float UiK() { return UiScale() / 1.5f; }
 
-// Text-only tab labels. One source for the bar and the window-width floor.
-// Day colour name and token, shown instead of the gift glyph on locked tiles.
-string DayColourName(int day) {
-    if (day < 1 || day > DAY_COUNT || day >= int(g_dayColourIndex.Length)) return "Unknown";
+// A day is done when the local save says so or its mirrored best clears the
+// goal. /state raises myBestCp without touching g_opened, so best alone must
+// also count or a completed tile would fall back to the snowflake placeholder.
+bool DayDone(int day) {
+    if (day < 1 || day > DAY_COUNT) return false;
+    if (day - 1 >= int(g_opened.Length) || day - 1 >= int(g_bests.Length)) return false;
+    if (g_opened[day - 1]) return true;
+    return BestCp(day) >= GOAL_CP;
+}
+
+// A snowflake stays neutral until its day is reached. The server bucket is the
+// only authority online; under S_TestMode day 1 is visible at once and each
+// completed day reveals the next marker, so local QA can confirm the reveal.
+bool SnowflakeRevealed(int day) {
+    if (day < 1 || day > DAY_COUNT) return false;
+    if (DayDone(day)) return true;
+    if (S_TestMode) {
+        if (day == 1) return true;
+        if (day - 2 >= int(g_opened.Length)) return false;
+        return g_opened[day - 2];
+    }
+    return DayUnlocked(day);
+}
+
+// Effective colour index for a day. Online an unclaimed day stays neutral;
+// test mode previews the fixed colour of that day until the server locks one.
+int DayColourIndex(int day) {
+    if (day < 1 || day > DAY_COUNT || day >= int(g_dayColourIndex.Length)) return 0;
     int idx = g_dayColourIndex[day];
-    if (idx < 1 || idx > DAY_COUNT || idx > int(g_dayColourNames.Length)) return "Unknown";
+    if (idx < 1 || idx > DAY_COUNT) return S_TestMode ? day : 0;
+    return idx;
+}
+
+// Day colour name and token. These belong to the tooltip and the day details
+// only; the tile caption carries the run tier, never a snowflake colour.
+string DayColourName(int day) {
+    if (!SnowflakeRevealed(day)) return "Not revealed";
+    int idx = DayColourIndex(day);
+    if (idx < 1 || idx > DAY_COUNT || idx > int(g_dayColourNames.Length)) return "Not assigned";
     return g_dayColourNames[idx - 1];
 }
 
 string DayColourToken(int day) {
+    if (!SnowflakeRevealed(day)) return "???";
+    int idx = DayColourIndex(day);
+    if (idx < 1 || idx > DAY_COUNT || idx > int(g_dayColourNames.Length)) return "???";
     string name = DayColourName(day);
-    if (name == "Unknown") return "???";
     if (name.Length < 3) return name.ToUpper();
     return name.SubStr(0, 3).ToUpper();
 }
 
 vec4 DayColour(int day) {
-    if (day < 1 || day > DAY_COUNT || day >= int(g_dayColourIndex.Length)) return TextMuted();
-    int idx = g_dayColourIndex[day];
+    if (!SnowflakeRevealed(day)) return TextMuted();
+    int idx = DayColourIndex(day);
     if (idx < 1 || idx > DAY_COUNT || idx > int(g_dayColoursRgb.Length)) return TextMuted();
     return g_dayColoursRgb[idx - 1];
 }
@@ -354,7 +389,7 @@ void RenderFooter() {}
 vec4 DayAccent(int day) {
     if (day == DAY_COUNT) return Gold();
     if (IsOffDay(day)) return Purple();
-    if (g_opened[day - 1]) return Emerald();
+    if (DayDone(day)) return Emerald();
     if (IsPremiereDay(day)) return Gold();
     if (DayPlayableNow(day)) return Crimson();
     return TextMuted();
@@ -364,7 +399,7 @@ string DayTileIcon(int day) {
     if (day == DAY_COUNT) return Icons::Trophy;
     if (IsOffDay(day)) return Icons::SnowflakeO;
     if (IsPremiereDay(day)) return Icons::Star;
-    if (g_opened[day - 1]) return Icons::CheckCircle;
+    if (DayDone(day)) return Icons::CheckCircle;
     if (DayPlayableNow(day)) return Icons::FlagCheckered;
     // SnowflakeO is verified in this build and was already used in banners.
     return Icons::SnowflakeO;
@@ -381,16 +416,15 @@ string DayTileShort(int day) {
     return day < 10 ? "0" + tostring(day) : tostring(day);
 }
 
-string DayTileStatus(int day, float tileW) {
+string DayTileStatus(int day, float _tileW) {
     if (day == DAY_COUNT) return "FINAL";
     if (IsOffDay(day)) return "REST";
-    if (g_opened[day - 1]) {
+    if (DayDone(day)) {
        return "DONE | " + CpTierColourName(CpTier(BestCp(day)));
    }
     if (IsPremiereDay(day)) return "x2";
-    if (S_ShowSnowflakeToken && tileW >= 40.0f * UiK()) {
-        return tostring(DayColourToken(day));
-    }
+    // The snowflake colour belongs to the tooltip and day details only. A token
+    // here replaced the tier caption with "???" for bests mirrored from /state.
     return "";
 }
 
@@ -404,7 +438,7 @@ bool DrawCenteredDayTile(int day, const string &in icon, const string &in label,
         bgCol = vec4(tint.x, tint.y, tint.z, 0.30f);
     }
     // The border still marks a completed day; the tile surface stays light.
-    bool completed = g_opened[day - 1];
+    bool completed = DayDone(day);
     vec4 em = Emerald();
     UI::PushStyleVar(UI::StyleVar::FrameBorderSize,
                      isSelected ? 2.0f : (cpTier > 0 || completed ? 2.0f : 1.0f));
@@ -511,13 +545,18 @@ void RenderDayGrid() {
             g_selectedDay = day;
             g_confirmReset = false;
         }
-        UI::SetItemTooltip("Snowflake " + DayColourToken(day) + " | " +
-                           DayColourName(day) + "\n" +
+        string snowflakeLine = !SnowflakeRevealed(day)
+            ? "Snowflake ??? | not revealed"
+            : (S_ShowSnowflakeToken
+                ? "Snowflake " + DayColourToken(day) + " | " + DayColourName(day)
+                : "Snowflake | " + DayColourName(day));
+        int reached = LastMilestone(best);
+        string milestoneLine = MilestoneLabel(reached > 0 ? reached : MILESTONE_1_CP);
+        UI::SetItemTooltip(snowflakeLine + "\n" +
                            "Bounty: " + tostring(g_bountyCp[day - 1]) + " CP | " +
                            Text::StripFormatCodes(g_bountyHolder[day - 1]) + "\n" +
                            "Best: " + tostring(best) + " CP | " + CpTierLabel(tier) + "\n" +
-                           "Snowflake: " + DayColourName(day) + "\n" +
-                           "Milestone: " + MilestoneMineralFor(LastMilestone(best)) + "\n" +
+                           milestoneLine + "\n" +
                            MilestoneSummary(best) + "\n" +
                            g_hints[day - 1]);
     }
@@ -568,7 +607,7 @@ vec4 DayStatusColour(int day) {
     bool locked = !IsOffDay(day) && !DayUnlocked(day);
     if (locked) return TextMuted();
     if (IsOffDay(day)) return Purple();
-    if (g_opened[day - 1]) return Emerald();
+    if (DayDone(day)) return Emerald();
     if (IsPremiereDay(day)) return Gold();
     if (!DayPlayableNow(day)) return TextMuted();
     return Emerald();
@@ -580,7 +619,7 @@ string DayStatusText(int day) {
     string status = "Available";
     if (locked) {
         status = "Locked until Dec " + tostring(day);
-    } else if (g_opened[day - 1]) {
+    } else if (DayDone(day)) {
         status = "Completed";
     } else if (IsOffDay(day)) {
         // The tile and the details card already say "rest day". Repeating it
@@ -617,11 +656,16 @@ void RenderDayDetails() {
 
     int best = BestCp(day);
     int tier = CpTier(best);
-    DetailLine("DAY COLOUR", DayColourName(day), DayColour(day));
-    DetailLine("MINERAL", MilestoneMineralFor(LastMilestone(best)), TextMain());
+    int reached = LastMilestone(best);
+    int shownMilestone = reached > 0 ? reached : MILESTONE_1_CP;
+    DetailLine("DAY COLOUR", SnowflakeRevealed(day) ? DayColourName(day) : "Not revealed",
+               DayColour(day));
+    DetailLine("MINERAL", MilestoneMineralFor(shownMilestone) + " | " +
+               MilestoneColourName(shownMilestone), MilestoneColour(shownMilestone));
     if (IsOffDay(day)) {
         DetailLine("PURSUIT BONUS", "20:00 CET (19:00 UTC)", Purple());
-        DetailLine("SNOWFLAKE", DayColourName(day) + " | rest night", DayColour(day));
+        DetailLine("SNOWFLAKE", SnowflakeRevealed(day)
+            ? DayColourName(day) + " | rest night" : "Not revealed", DayColour(day));
         DetailLine("STREAK", "Protected | no race tonight", Emerald());
     } else {
         DetailLine("BOUNTY", tostring(g_bountyCp[day - 1]) + " CP | " +
@@ -630,9 +674,10 @@ void RenderDayDetails() {
                    tostring(best) + " CP", TextMain());
         DetailLine("RUN TIER", CpTierLabel(tier) + " | silver " + tostring(SILVER_CP) +
                    " CP | gold " + tostring(GOLD_CP) + " CP", CpTierColour(tier));
-        DetailLine("MILESTONE", "reached " + tostring(LastMilestone(best)) + " CP | " +
-                   MilestoneText(best), Emerald());
-        DetailLine("SNOWFLAKE", DayColourName(day) + " | rest night", DayColour(day));
+        DetailLine("MILESTONE", MilestoneLabel(shownMilestone) + " | " + MilestoneText(best),
+                   MilestoneColour(shownMilestone));
+        DetailLine("SNOWFLAKE", SnowflakeRevealed(day)
+            ? DayColourName(day) + " | rest night" : "Not revealed", DayColour(day));
     }
     if (locked) {
         UI::TextDisabled("This gift opens on December " + tostring(day) + ".");
@@ -789,7 +834,7 @@ void RenderCalendarGrid(float w, float hReserve) {
         DrawSectionHeader("ADVENT CALENDAR",
                           "OPENED | " + tostring(OpenedCount()) + " / " + tostring(DAY_COUNT));
         UI::SetItemTooltip("REST = Pursuit night | FINAL = day " + tostring(DAY_COUNT) +
-                           " finale | DONE = completed | gray gift = opens later");
+                           " finale | DONE = completed | gray snowflake = not revealed");
         RenderDayGrid();
     }
     UI::EndChild();
@@ -1054,6 +1099,31 @@ void RenderFeedTab() {
 }
 
 
+// Display-only decoration for the starter record at DEFAULT_BOUNTY_CP. The
+// bot label is "Moon bot | HEX", derived from stable data (day and colour
+// index), never from a mutable nickname. Identity stays with holder_id.
+string BountyBotTag(int day) {
+    string hex = "0123456789ABCDEF";
+    int idx = DayColourIndex(day);
+    int seed = (day * 37 + idx * 17) % 4096;
+    string tag = "";
+    tag += hex.SubStr((seed / 256) % 16, 1);
+    tag += hex.SubStr((seed / 16) % 16, 1);
+    tag += hex.SubStr(seed % 16, 1);
+    return tag;
+}
+
+bool BountyIsStarter(int day) {
+    if (day < 1 || day > DAY_COUNT) return false;
+    int idx = day - 1;
+    if (g_bountyCp[idx] > DEFAULT_BOUNTY_CP) return false;
+    string holderId = g_bountyHolderId[idx];
+    if (holderId == BOT_HOLDER_ID) return true;
+    if (holderId.Length > 0) return false;
+    return Text::StripFormatCodes(g_bountyHolder[idx]).Trim() == "GrinchBot" ||
+           Text::StripFormatCodes(g_bountyHolder[idx]).Trim() == "Moon bot";
+}
+
 void RenderBountyTab() {
     DrawSectionHeader("BOUNTY BOARD");
     UI::TextDisabled("Each day keeps its own record. Beat the holder's CP to steal it (+" +
@@ -1085,17 +1155,29 @@ void RenderBountyTab() {
             else UI::Text(g_titles[day - 1]);
             UI::SetItemTooltip(IsOffDay(day) ? "Pursuit night | no Goal Hunt today."
                                              : g_titles[day - 1]);
+            int bountyCp = g_bountyCp[day - 1];
+            bool starter = BountyIsStarter(day);
+            string botTag = starter ? BountyBotTag(day) : "";
+            string cpText = tostring(bountyCp) + " CP" +
+                            (bountyCp >= MILESTONE_50_CP ? " | 50+" : "");
             UI::TableSetColumnIndex(2);
-            TextTone(Gold(), tostring(g_bountyCp[day - 1]) + " CP");
+            TextTone(Gold(), cpText);
             UI::TableSetColumnIndex(3);
             // The server owns the account id; a nickname can be spoofed or
             // changed. Older rows without an id fall back to the name.
             string holderId = g_bountyHolderId[day - 1];
             bool mine = holderId.Length > 0 ? holderId == AccountId()
                                             : g_bountyHolder[day - 1] == LocalName();
-            if (mine) TextTone(Gold(), "you");
-            else DrawMpName(g_bountyHolder[day - 1], TextMain());
-            UI::SetItemTooltip("Holder: " + Text::StripFormatCodes(g_bountyHolder[day - 1]));
+            if (starter) {
+                TextTone(TextMuted(), "Moon bot | " + botTag);
+                UI::SetItemTooltip("Starter record | " + tostring(bountyCp) + " CP | bot " + botTag);
+            } else {
+                if (mine) TextTone(DayColour(day), "you");
+                else DrawMpName(g_bountyHolder[day - 1], DayColour(day));
+                UI::SetItemTooltip("Holder: " + Text::StripFormatCodes(g_bountyHolder[day - 1]) +
+                                   " | " + tostring(bountyCp) + " CP" +
+                                   (bountyCp >= MILESTONE_50_CP ? " | 50+ reached" : ""));
+            }
         }
         UI::EndTable();
     }
@@ -1390,8 +1472,10 @@ void RenderGoalHuntHud() {
         string mapCp = MapCpStatus();
         if (mapCp.Length > 0) UI::Text(mapCp);
         int dayCp = ClampCp(g_sessionCp);
+        int reached = LastMilestone(dayCp);
         TextTone(Emerald(), "Day " + tostring(g_activeDay) + " | CP " + tostring(dayCp) +
-                 " | reached " + tostring(LastMilestone(dayCp)) + " CP");
+                 " | reached " + tostring(reached) + " CP");
+        if (reached > 0) TextTone(MilestoneColour(reached), MilestoneLabel(reached));
         TextTone(TextMain(), MilestoneText(dayCp));
         UI::ProgressBar(MilestoneProgress(dayCp), vec2(220.0f * UiK(), 6.0f * UiK()), "");
         UI::Text("Goal " + tostring(GOAL_CP) + " CP | run " + tostring(g_runCp) +

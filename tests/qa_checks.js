@@ -377,6 +377,65 @@ check('grey glass tiles', /vec4\(1\.000, 1\.000, 1\.000, 0\.09\)/.test(theme));
 check('original muted text', /textMuted\s+= vec4\(1\.000, 1\.000, 1\.000, 0\.50\)/.test(theme));
 check('no dark emerald DONE surface', !/em\.x \* 0\.14f/.test(uias));
 
+// --- progressive snowflake reveal -------------------------------------------
+const revealFn = (uias.match(/bool SnowflakeRevealed\(int day\) \{[\s\S]*?\n\}/) || [''])[0];
+check('snowflake reveal helper exists', revealFn.length > 0);
+check('server bucket decides reveal online', /return DayUnlocked\(day\);/.test(revealFn));
+check('test mode reveals day 1 first', /if \(day == 1\) return true;/.test(revealFn) &&
+  /g_opened\[day - 2\]/.test(revealFn));
+check('completed days are always reached', /if \(DayDone\(day\)\) return true;/.test(revealFn) &&
+  /bool DayDone\(int day\)/.test(uias) && /BestCp\(day\) >= GOAL_CP/.test(uias));
+check('unrevealed colour is neutral', /if \(!SnowflakeRevealed\(day\)\) return TextMuted\(\);/.test(uias));
+check('unrevealed token is neutral', /if \(!SnowflakeRevealed\(day\)\) return "\?\?\?";/.test(uias));
+const statusFn = (uias.match(/string DayTileStatus\(int day, float _tileW\) \{[\s\S]*?\n\}/) || [''])[0];
+check('DONE caption uses tier, not snowflake',
+  /"DONE \| " \+ CpTierColourName\(CpTier\(BestCp\(day\)\)\)/.test(statusFn) &&
+  !/DayColourToken/.test(statusFn));
+check('snowflake label stays out of the tile caption',
+  !/DayColourToken/.test(statusFn) && has(uias, 'snowflakeLine') &&
+  /DetailLine\("SNOWFLAKE"/.test(uias));
+check('future snowflake label is neutral', has(uias, 'Snowflake ??? | not revealed'));
+check('details hide the unrevealed colour name', (uias.match(/"Not revealed"/g) || []).length >= 3);
+check('debug reports the reveal state', /snowflake=/.test(src['Debug.as']));
+check('server colour lock is untouched', /INSERT OR IGNORE INTO day_colours/.test(worker) &&
+  /payload\["colourIndex"\] = day/.test(hunt));
+
+// --- display-only starter bot label -----------------------------------------
+const botFn = (uias.match(/string BountyBotTag\(int day\) \{[\s\S]*?\n\}/) || [''])[0];
+check('starter bot tag is generated', botFn.length > 0 && /DayColourIndex\(day\)/.test(botFn));
+check('starter bot label is Moon bot', /"Moon bot \| " \+ botTag/.test(uias) &&
+  /"Moon bot"/.test(uias) && !/"GrinchBot \| " \+ botTag/.test(uias));
+check('starter record uses canonical bot id', /bool BountyIsStarter\(int day\)/.test(uias) &&
+  /holderId == BOT_HOLDER_ID/.test(uias) && /g_bountyCp\[idx\] > DEFAULT_BOUNTY_CP/.test(uias));
+check('bot tag is display only', !/BountyBotTag/.test(worker) && /BOT_HOLDER_ID/.test(worker));
+check('50 CP changes the bounty label', /MILESTONE_50_CP/.test(uias) && /" \| 50\+"/.test(uias));
+check('real holder uses locked day colour', /DrawMpName\(g_bountyHolder\[day - 1\], DayColour\(day\)\)/.test(uias));
+
+// --- milestone mineral + colour names ---------------------------------------
+const milestoneColourNames = (cfg.match(/array<string> g_milestoneColourNames = \{([^}]*)\}/) || [])[1] || '';
+const milestoneColours = (cfg.match(/array<vec4> g_milestoneColours = \{([^}]*)\}/) || [])[1] || '';
+const milestoneMineralsCfg = (cfg.match(/array<string> g_milestoneMinerals = \{([^}]*)\}/) || [])[1] || '';
+const listCount = (s) => (s.match(/,/g) || []).length + (s.trim() ? 1 : 0);
+check('milestone colour arrays align with minerals',
+  listCount(milestoneColourNames) === 7 &&
+  (milestoneColours.match(/vec4\(/g) || []).length === 7 &&
+  listCount(milestoneMineralsCfg) === 7);
+check('Calendar pairs milestone mineral with colour name',
+  /string MilestoneLabel\(int value\)/.test(cal) &&
+  /string MilestoneColourName\(int value\)/.test(cal) &&
+  /vec4 MilestoneColour\(int value\)/.test(cal));
+check('milestone label uses separators',
+  /"MILESTONE " \+ tostring\(value\) \+ " CP \| " \+ mineral \+ " \| "/.test(cal));
+check('milestone colour shown in HUD', /MilestoneColour\(reached\)/.test(uias) &&
+  /MilestoneLabel\(reached\)/.test(uias));
+check('milestone colour shown in details', /DetailLine\("MILESTONE"/.test(uias) &&
+  /MilestoneColour\(shownMilestone\)/.test(uias));
+check('milestone colour name shown in tooltip',
+  /MilestoneLabel\(reached > 0 \? reached : MILESTONE_1_CP\)/.test(uias) &&
+  /MilestoneSummary\(best\)/.test(uias));
+check('milestone colours never change scoring', !/g_milestoneColours|MilestoneColour/.test(worker) &&
+  /const int BASE_POINTS = 100/.test(cfg));
+
 // --- worker syntax ----------------------------------------------------------
 try {
   new Function(worker.replace(/^export default/m, 'const worker ='));

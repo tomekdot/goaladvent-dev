@@ -250,6 +250,36 @@ string MilestoneMineralFor(int value) {
     return "Quartz";
 }
 
+// Colour paired with each milestone's mineral. The label is the single source
+// used by the HUD, the day details and the tile tooltip, so a milestone reads
+// the same way wherever it appears.
+int MilestoneIndex(int value) {
+    for (uint i = 0; i < g_cpMilestones.Length; i++) {
+        if (g_cpMilestones[i] == value) return int(i);
+    }
+    return -1;
+}
+
+string MilestoneColourName(int value) {
+    int i = MilestoneIndex(value);
+    if (i < 0 || i >= int(g_milestoneColourNames.Length)) return "Unknown";
+    return g_milestoneColourNames[i];
+}
+
+vec4 MilestoneColour(int value) {
+    int i = MilestoneIndex(value);
+    if (i < 0 || i >= int(g_milestoneColours.Length)) return TextMuted();
+    return g_milestoneColours[i];
+}
+
+string MilestoneLabel(int value) {
+    int i = MilestoneIndex(value);
+    string mineral = i >= 0 && i < int(g_milestoneMinerals.Length)
+        ? g_milestoneMinerals[i] : "Quartz";
+    return "MILESTONE " + tostring(value) + " CP | " + mineral + " | " +
+           MilestoneColourName(value);
+}
+
 string MilestoneText(int cp) {
     int total = ClampCp(cp);
     int next = NextMilestone(total);
