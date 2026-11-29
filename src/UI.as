@@ -1454,8 +1454,18 @@ string MapCpStatus() {
 
 void RenderGoalHuntHud() {
     ApplyUiScale();
-    if (g_activeDay <= 0 || g_activeDay > DAY_COUNT) return;
     int day = g_activeDay;
+    // Outside the live event the server keeps the scoring day at 0. Still show
+    // the small HUD in test mode or on a Goal Hunt map, using the selected day
+    // for display only; no submit path uses this fallback.
+    if (day < 1 || day > DAY_COUNT) {
+        if (S_TestMode) day = g_selectedDay;
+        else {
+            int detected = DetectGoalHuntDay();
+            if (detected >= 1 && detected <= DAY_COUNT) day = detected;
+        }
+    }
+    if (day < 1 || day > DAY_COUNT) return;
     UI::SetNextWindowPos(20, 120, UI::Cond::FirstUseEver);
     int flags = UI::WindowFlags::NoTitleBar | UI::WindowFlags::AlwaysAutoResize;
     UI::PushStyleColor(UI::Col::WindowBg, g_palette.windowBg);

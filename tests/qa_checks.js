@@ -363,6 +363,8 @@ check('snowflake uses fixed day colour', /icon == Icons::SnowflakeO/.test(uias) 
 check('server locks day colour on first 15 CP', /CREATE TABLE IF NOT EXISTS day_colours/.test(worker) &&
   /INSERT OR IGNORE INTO day_colours/.test(worker) && /colourIndex/.test(worker));
 check('no moon indicators in UI', !/Icons::MoonO|MoonPhaseName|MoonIlluminationPct|"MOON"/.test(uias));
+check('HUD survives off-season test mode', /if \(S_TestMode\) day = g_selectedDay;/.test(uias) &&
+  /int detected = DetectGoalHuntDay\(\)/.test(uias));
 check('scoring day uses bucket with past-map fallback',
   /int ResolveScoringDay\(\)/.test(hunt) &&
   /day > bucket\) return bucket/.test(hunt) &&
