@@ -363,6 +363,12 @@ check('snowflake uses fixed day colour', /icon == Icons::SnowflakeO/.test(uias) 
 check('server locks day colour on first 15 CP', /CREATE TABLE IF NOT EXISTS day_colours/.test(worker) &&
   /INSERT OR IGNORE INTO day_colours/.test(worker) && /colourIndex/.test(worker));
 check('no moon indicators in UI', !/Icons::MoonO|MoonPhaseName|MoonIlluminationPct|"MOON"/.test(uias));
+check('scoring day uses bucket with past-map fallback',
+  /int ResolveScoringDay\(\)/.test(hunt) &&
+  /day > bucket\) return bucket/.test(hunt) &&
+  /g_activeDay = ResolveScoringDay\(\)/.test(hunt));
+check('window minimum has wide safety margin', /140\.0f \* UiK\(\)/.test(uias) &&
+  /GridTileMinW\(\) \{ return 56\.0f \* UiK\(\); \}/.test(uias));
 check('client mirrors server day colour', /g_dayColourIndex/.test(sync) &&
   /payload\["colourIndex"\]/.test(hunt) && /dayColours/.test(sync));
 const theme = src['Theme.as'];

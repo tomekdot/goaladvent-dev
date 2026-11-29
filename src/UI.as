@@ -84,7 +84,7 @@ float TabRowWidth() {
 // The calendar grid reads the same constants when it lays out the tiles and
 // when the window computes its minimum, so the fifth column cannot be clipped.
 float GridGap() { return 6.0f * UiK(); }
-float GridTileMinW() { return 48.0f * UiK(); }
+float GridTileMinW() { return 56.0f * UiK(); }
 float GridMinWidth() { return 5.0f * GridTileMinW() + 4.0f * GridGap(); }
 
 // Padding swallowed by the nested windows. PushDashboardStyle() sets
@@ -1293,11 +1293,14 @@ void RenderDashboard() {
     // WorkspaceMinWidth() takes the widest of the measured tab row, the 5x5
     // grid at its tile minimum and the 68% details column, so neither FINALE
     // nor the fifth calendar column is clipped at the minimum.
-    float minW = WorkspaceMinWidth() + WorkspacePadWidth() + WindowPadWidth();
+    // Generous floor: earlier estimates still clipped FINALE at the window
+    // minimum, so keep a wide safety margin above the computed requirement.
+    float minW = WorkspaceMinWidth() + WorkspacePadWidth() + WindowPadWidth() +
+                 140.0f * UiK();
     float minH = (S_ShowDayDetails ? 460.0f : 400.0f) * UiK();
 
-    float winW = (S_ShowDayDetails ? 820.0f : 650.0f) * UiK();
-    if (winW < minW + 40.0f * UiK()) winW = minW + 40.0f * UiK();
+    float winW = (S_ShowDayDetails ? 920.0f : 800.0f) * UiK();
+    if (winW < minW + 60.0f * UiK()) winW = minW + 60.0f * UiK();
     float winH = 620.0f * UiK();
     if (winH < minH) winH = minH;
     UI::SetNextWindowSize(int(winW), int(winH), UI::Cond::FirstUseEver);

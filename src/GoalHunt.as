@@ -261,6 +261,25 @@ int DetectGoalHuntDay() {
     return 1;
 }
 
+// Scoring day: the server bucket is the default. A map name or UID mapping may
+// only select an earlier (missed) day; a future day is never unlocked. This
+// keeps every run on a real event day and stops stale mappings from pushing
+// the score onto a day that has not happened yet.
+int ResolveScoringDay() {
+    int bucket = CurrentEventDayUtc();
+    if (bucket <= 0) return 0;
+    if (S_TestMode && S_MapDayOverride >= 1 && S_MapDayOverride <= DAY_COUNT) {
+        return S_MapDayOverride;
+    }
+    auto app = cast<CGameManiaPlanet>(GetApp());
+    if (app is null || app.RootMap is null || app.RootMap.MapInfo is null) return bucket;
+    string name = string(app.RootMap.MapInfo.Name);
+    int day = ParseDayFromMapName(name);
+    if (day <= 0) day = DayFromUidMapping(GetCurrentMapUid());
+    if (day < 1 || day > bucket) return bucket;
+    return day;
+}
+
 // Called from the debug panel: remember the current map as the selected day.
 void AssignCurrentMapToDay(int day) {
     string uid = GetCurrentMapUid();
@@ -553,10 +572,7 @@ void TrackGoalHunt(float dt) {
         }
         g_lastMapUid = uid;
         ResetRun();
-        g_activeDay = DetectGoalHuntDay();
-        // The bucket is the scoring day; a map-name number only labels the UI.
-        int bucketDay = CurrentEventDayUtc();
-        if (bucketDay > 0) g_activeDay = bucketDay;
+        g_activeDay = ResolveScoringDay();
         // Record every map played for the detection history (debug window/log).
         string histName = Text::StripFormatCodes(CurrentMapName());
         bool histGoal = IsGoalHuntMapName(CurrentMapName()) || IsGoalHuntMapType(CurrentMapType());

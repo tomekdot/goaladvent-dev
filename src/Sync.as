@@ -394,11 +394,9 @@ void ApplyState(const string &in body) {
 
     // A UID mapping may have just arrived for the map we are already on.
     if (g_activeDay <= 0) {
-        int detected = DetectGoalHuntDay();
+        int detected = ResolveScoringDay();
         if (detected > 0) {
             g_activeDay = detected;
-            int bucketDay = CurrentEventDayUtc();
-            if (bucketDay > 0) g_activeDay = bucketDay;
             g_selectedDay = g_activeDay;
             ResetRun();
         }
