@@ -290,6 +290,7 @@ void ApplyState(const string &in body) {
         // progress from before the reset. Clear once, then persist the new one.
         g_resetEpoch = epoch;
         ResetProgress();
+        ResetSession();   // drop the whole-day total too, otherwise MAX keeps it
         SaveProgress();
         g_status = "Server data was reset | local progress cleared.";
     }
