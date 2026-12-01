@@ -81,14 +81,24 @@ editing code. The broader workspace rules also apply:
 - Header card is a single row: tagline on the left, sync/save/reset/theme
   icon buttons on the right. Progress numbers live only in the footer
   (points | gifts | badges, with icon anchors); no header progress strip.
-  Navigation is a compact five-tab bar (Calendar / Leaderboard / Live feed /
-  Bounties / Finale), not a sidebar. The footer shows connection status.
+  Navigation is a compact four-tab bar (Calendar / Leaderboard / Live feed /
+  Bounties), not a sidebar. The standalone Finale tab was removed because it
+  did nothing; day 25 still lives in the calendar and in scoring. The footer
+  shows connection status. Every tab has a tint from `TabTint()` (Calendar
+  gold, Leaderboard teal, Live feed emerald, Bounties purple); the active tab
+  uses the full colour for text/border and a dark tint for its background,
+  never a white fill.
 - Admin debug: `S_Debug` (Settings -> Advanced -> Debug overlay) adds a `Debug`
   menu item and writes one `[goaladvent][DBG]` line on load. `LogDebugState()` is
   the single place to extend when adding a new diagnostic field.
 - There is NO in-plugin settings window. All options are `[Setting]` globals in
   `Config.as`, edited only in Openplanet -> Settings -> Plugins -> GoalAdvent 2026.
   `Glass Opacity` uses min/max there; changing it updates the palette next frame.
+- `Show advanced settings` (`S_Advanced`, default off) is the master gate for
+  dev/test/admin controls. Eight options are `if="S_Advanced"` and live in the
+  `Advanced` category: QA preview, debug overlay, test mode, map UID/day
+  overrides, sync mode, worker URL and shared folder. `if=` hides rows only -
+  saved values still apply, so never change logic behind that gate.
 - `S_QaPreview` (Advanced, 0 off / 1 all days / 2 CP tiers / 3 finale only)
   fills the in-memory arrays with a mock 25-day season for release review.
   `ApplyQaPreview()` runs after `LoadProgress()` and after every `ApplyState()`;
@@ -120,7 +130,7 @@ editing code. The broader workspace rules also apply:
   **and** the fixed `OWNER_ACCOUNT_ID`, so only the owner's test data can be
   wiped; no token in the request means 404, any other account or confirm value
   means 403. The route deletes that player's row and bounty bonuses, resets any
-  bounty they hold to GrinchBot by matching `bounties.holder_id` (legacy rows
+  bounty they hold to MoonBot by matching `bounties.holder_id` (legacy rows
   with an empty id fall back to the display name), deletes their `day_cp`
   buckets, clears their submit cooldown key and bumps `meta.reset_epoch` (Unix seconds,
   must fit an AngelScript int). `/state` returns `resetEpoch`; the plugin
@@ -128,7 +138,9 @@ editing code. The broader workspace rules also apply:
   button that calls this route after a confirmation. Use it to clean test
   data before the event starts.
 - `[Setting]` entries carry user-facing `description` (and `min`/`max` for
-  numbers), following the style of `event-calendar-dev`.
+  numbers), following the style of `event-calendar-dev`. Every `vec4` colour
+  setting uses the `color` flag, so Openplanet shows an RGB picker instead of
+  four raw numbers.
 - Stat-card icons are centred with a borderless `Button` + `ButtonTextAlign`;
   do not go back to manual `MeasureString()` offsets for icon glyphs.
 - Progress bars thinner than ~20 px must not carry overlay text; put the label
@@ -140,17 +152,26 @@ editing code. The broader workspace rules also apply:
   labels, hints and footer text stay readable. Adjust there, not in `Theme.as`.
 - `Transparent Glass` uses neutral backgrounds (R == G == B). Intermediate
   containers must stay `alpha = 0` (`containerBg`) or transparency stacks into
-  an opaque wall. The window tint is `S_GlassOpacity` (0.15-0.80, default 0.55).
-- Two themes share the **same layout**. `UiTheme` + `g_Theme` are persisted
-  `[Setting]`s in `Config.as`; `Theme.as` holds `ThemePalette` and
-  `RefreshPalette()`. UI code reads colours only through `Gold()`, `TextMain()`,
-  `g_palette.*` wrappers - never hard-code a colour in a layout function.
+  an opaque wall. The window tint is `S_GlassOpacity` (0.15-0.80, default 0.45),
+  matching the Galaxy look of event-calendar-dev; `windowBg` uses the same
+  neutral `vec4(0.055, 0.055, 0.067, a)`. `PushDashboardStyle()` MUST happen
+  before `UI::Begin()` in `RenderDashboard()` - the window background is
+  painted inside `Begin`, so pushing after it leaves opacity ineffective.
+- Three themes share the **same layout**: `Classic`, `GoalAdvent` and `Galaxy`,
+  selected with the single `UI Theme` dropdown (`g_Theme`). Galaxy is NOT
+  controlled by a separate toggle (`S_GalaxyOn` was removed); `GlassTheme()`
+  only checks `g_Theme == UiTheme::Galaxy`. `Glass Opacity` is `if=`-gated for
+  Galaxy. `Theme.as` holds `ThemePalette` and `RefreshPalette()`. UI code reads
+  colours only through `Gold()`, `TextMain()`, `g_palette.*` wrappers - never
+  hard-code a colour in a layout function.
   `Render()` and `RenderDashboard()` call `RefreshPalette()` before drawing.
-  The default glass look keeps the original grey tiles (`S_GalaxyOn = true`);
-  the grey active-tab look is unchanged. Tabs read their
+  Galaxy is the default and keeps the original grey tiles; the grey active-tab
+  look is unchanged. Tabs read their
   colours from `g_palette.tab*`; there are no white hardcoded tab colours.
   Calendar tiles carry **no corner checkmarks or tier dots** - the centre
   icon, the `DONE` caption and the border colour carry that state.
+- The Bounties table's MAP column shows the day name (never the raw map name)
+  with a snowflake in that day's colour; its tooltip carries the colour token.
 - Release workflow pins `ubuntu-24.04` and `actions/checkout@v6` (Node 24).
   Do not revert to `ubuntu-latest` or `checkout@v4` - GitHub warns about both.
 - `main` is the default branch and the source of releases. Merge feature work
@@ -246,7 +267,9 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
   and `MilestoneSummary` from that one list. The HUD shows current CP, last
   reached milestone, next milestone with "to go" and a slim progress bar; day
   details and the tile tooltip show the same ladder. No corner badges, no
-  points, no effect on run tiers.
+  points. Run tiers use the SAME list: `SilverTierCp()` is `g_cpMilestones[3]`
+  and `GoldTierCp()` is `g_cpMilestones[4]`, so there are no separate
+  `SILVER_CP` / `GOLD_CP` constants that can drift from the milestones.
 - Local JSON (`GoalmasAdvent.json`) is authoritative; the worker is a mirror.
 - Map detection uses UID mappings learned by the worker first, then the name
   parser (`#N Goal Hunt`, `Goal Hunt Day N`, `GH N`, `goalhuntarena`), then the
@@ -272,10 +295,11 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
   when the id is empty.
 - The server caps `name` at `MAX_NAME_LEN = 60`, validates `accountId` as a
   non-empty string, `day` 1..25 and `cpCount` 1..`MAX_CP` (250).
-- Run tiers are cosmetic: `SILVER_CP` (15) and `GOLD_CP` (30) in `Config.as`
-  colour the tile border/dot, the day details, tooltip and HUD. Points stay
-  100 / 300 / 150. `ClampCp()` in `Calendar.as` keeps every display inside
-  0..`MAX_CP` (250), the same limit the worker accepts.
+- Run tiers are cosmetic: `SilverTierCp()` / `GoldTierCp()` in `Config.as` read
+  positions 3 and 4 of `g_cpMilestones` (15 / 30 by default) and colour the tile
+  border/dot, the day details, tooltip and HUD. Points stay 100 / 300 / 150.
+  `ClampCp()` in `Calendar.as` keeps every display inside 0..`MAX_CP` (250),
+  the same limit the worker accepts.
 - Bounty record: higher CP wins, equal CP goes to the lower `timeMs`. The D1
   `bounty_bonus(day, account_id)` primary key grants the +150 only once per
   player per day; two simultaneous submits cannot double-grant it.
@@ -322,11 +346,16 @@ Grep it before using a new API. Absent in this build: `I2S`, `UI::TextColored`,
 - Json enum member is `Json::Type::Boolean` (not `Bool`). `goaladvent_check.js`
   and `goalmas_check.js` verify all `Json::Type::*` members against the
   whitelist; a wrong one fails compile with `No matching symbol`.
-- The dashboard is manually resizable: `SetNextWindowSize(..., FirstUseEver)`
-  seeds the layout (820x620 with day details, 650x620 without, times `UiK()`)
-  and `SetNextWindowSizeConstraints()` sets a 700/560 px minimum (460/400 px
-  high). No `NoResize`. The tab row drops its icons when the measured row does
-  not fit, so a narrow window clips nothing.
+- UI Size uses the same preset dropdown as event-calendar-dev: `EUiScale`
+  (VerySmall / Small / Medium / Large / ExtraLarge / Huge / Custom), with
+  `Large` keeping the old 1.25 baseline. Custom Width/Height, Position X/Y and
+  `Lock Window To Settings` are `if="S_UIScale Custom"`. `ComputeWindowSize()`
+  returns the seed size (no `&out` params - the static checker rejects bare
+  `out`); `applyAlways` + `CustomWindowLocked()` use `Cond::Always`
+  ONLY for a locked Custom window, otherwise `FirstUseEver` so manual drag and
+  resize still work. If a Custom setting is unlocked it seeds once and the user
+  can move/resize freely. `SetNextWindowSizeConstraints()` still guards the
+  minimum. No `NoResize`.
 - `ApplyState()` treats `/state` as hostile: every leaf goes through
   `JsonIntOr()` / `JsonStrOr()` / `JsonBoolOr()` with a type check and a CP
   clamp. A malformed response must never throw a script exception.

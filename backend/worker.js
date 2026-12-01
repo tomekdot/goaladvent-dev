@@ -296,7 +296,7 @@ export default {
             "UPDATE bounties SET cp = ?, ms = 0, holder = ?, holder_id = ? " +
             "WHERE holder_id = ? OR (holder_id = '' AND holder = ?)"
           )
-            .bind(BASE_BOUNTY_CP, "GrinchBot", BOT_HOLDER_ID, accountId, player.name)
+            .bind(BASE_BOUNTY_CP, "MoonBot", BOT_HOLDER_ID, accountId, player.name)
         );
         batch.push(
           env.DB.prepare("DELETE FROM events WHERE msg LIKE ?")
@@ -377,7 +377,7 @@ ${rows(events, ["created_at", "msg"])}</table></body></html>`;
       const days = [];
       for (let d = 1; d <= DAY_COUNT; d++) {
         const bounty = bounties[d] || {
-          cp: BASE_BOUNTY_CP, ms: 0, holder: "GrinchBot", holder_id: BOT_HOLDER_ID
+          cp: BASE_BOUNTY_CP, ms: 0, holder: "MoonBot", holder_id: BOT_HOLDER_ID
         };
         const best = bests[d] || { cp: 0, ms: 0 };
         days.push({
@@ -386,12 +386,12 @@ ${rows(events, ["created_at", "msg"])}</table></body></html>`;
           goalCp: GOAL_CP,
           bountyCp: bounty.cp || BASE_BOUNTY_CP,
           bountyMs: bounty.ms || 0,
-          bountyHolder: bounty.holder || "GrinchBot",
+          bountyHolder: bounty.holder || "MoonBot",
           // Canonical, mutable-name-proof owner. The display name above is kept
           // for older clients; the identity is this account id (or "" for a
           // legacy row that never stored one).
           bountyHolderAccountId: bounty.holder_id ||
-            (bounty.holder === "GrinchBot" ? BOT_HOLDER_ID : ""),
+            (bounty.holder === "MoonBot" ? BOT_HOLDER_ID : ""),
           completed: (best.cp || 0) >= GOAL_CP,
           myBestCp: best.cp || 0,
           myBestMs: best.ms || 0
@@ -593,7 +593,7 @@ ${rows(events, ["created_at", "msg"])}</table></body></html>`;
         .first();
       const currentCp = bountyRow ? bountyRow.cp || BASE_BOUNTY_CP : BASE_BOUNTY_CP;
       const currentMs = bountyRow ? bountyRow.ms || 0 : 0;
-      const previousHolder = bountyRow ? bountyRow.holder || "GrinchBot" : "GrinchBot";
+      const previousHolder = bountyRow ? bountyRow.holder || "MoonBot" : "MoonBot";
       const previousHolderId = bountyRow ? bountyRow.holder_id || "" : "";
       const beatsBounty =
         cpCount > currentCp ||

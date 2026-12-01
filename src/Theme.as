@@ -101,7 +101,7 @@ class ThemePalette {
         float a = S_GlassOpacity;
         if (a < 0.15f) a = 0.15f;
         if (a > 0.80f) a = 0.80f;
-        windowBg       = vec4(0.030, 0.030, 0.030, a);
+        windowBg       = vec4(0.055, 0.055, 0.067, a);
         containerBg    = vec4(0.000, 0.000, 0.000, 0.00);  // columns: no extra layer
         childBg        = vec4(0.000, 0.000, 0.000, 0.10);  // sidebar only
         innerBg        = vec4(1.000, 1.000, 1.000, 0.05);  // stat cards

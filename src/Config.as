@@ -9,36 +9,71 @@
 enum UiTheme { Classic, GoalAdvent, Galaxy }
 
 [Setting category="Appearance" name="UI Theme" description="Classic = blue accents; GoalAdvent = matte carbon; Galaxy = transparent glass."]
-UiTheme g_Theme = UiTheme::Classic;
+UiTheme g_Theme = UiTheme::Galaxy;
+
+// Master gate for developer and admin controls. Leave it off for normal play:
+// the settings panel then only shows options that matter during the event.
+[Setting category="General" name="Show advanced settings" description="Show developer and admin options: test mode, QA preview, debug overlay, map overrides and network internals. Leave off for normal play."]
+bool S_Advanced = false;
 
 // Button palette, edited directly in Openplanet's settings panel (same style
 // as the Event Calendar plugin). No extra window is needed.
-[Setting category="Appearance" name="Button colour" description="Dashboard button base colour (RGBA)."]
+// Colour settings use the `color` flag, like event-calendar-dev, so Openplanet
+// shows a colour picker instead of four raw numbers.
+[Setting category="Appearance" name="Button colour" description="Dashboard button base colour." color]
 vec4 S_ButtonColour = vec4(0.11, 0.11, 0.14, 1.0);
-[Setting category="Appearance" name="Button hover colour" description="Dashboard button hover colour (RGBA)."]
+[Setting category="Appearance" name="Button hover colour" description="Dashboard button hover colour." color]
 vec4 S_ButtonHoverColour = vec4(0.17, 0.17, 0.21, 1.0);
-[Setting category="Appearance" name="Button active colour" description="Dashboard button pressed colour (RGBA)."]
+[Setting category="Appearance" name="Button active colour" description="Dashboard button pressed colour." color]
 vec4 S_ButtonActiveColour = vec4(0.21, 0.21, 0.26, 1.0);
-[Setting category="Appearance" name="Text colour" description="Dashboard text colour (RGBA)."]
+[Setting category="Appearance" name="Text colour" description="Dashboard text colour." color]
 vec4 S_ButtonTextColour = vec4(0.92, 0.92, 0.95, 1.0);
 
-// Openplanet caches enum settings until a full game restart. This switch makes
-// the new Galaxy theme active immediately; turn it off to use the selector.
-[Setting category="Appearance" name="Galaxy theme" description="ON = transparent Galaxy look now. OFF = follow the UI Theme selector."]
-bool S_GalaxyOn = true;
+// UI size presets, matching event-calendar-dev. Member names are what the
+// player sees in the dropdown, so keep them plain words.
+enum EUiScale {
+    VerySmall, Small, Medium, Large, ExtraLarge, Huge, Custom
+}
 
-[Setting category="Appearance" name="UI scale" description="Scales every font and the cards around it. 1.25 is the default; adjust it to taste." min=1.0 max=2.0]
-float S_UiScale = 1.25f;
+[Setting category="Appearance" name="UI Size" description="How big the dashboard should be. Pick a preset for your screen, or Custom to set an exact window size."]
+EUiScale S_UIScale = EUiScale::Large;
 
-[Setting category="Appearance" name="Glass Opacity" description="Window tint strength. Lower values let more of the game show through." min=0.15 max=0.80]
-float S_GlassOpacity = 0.55f;
+[Setting category="Appearance" name="Custom Width" description="Dashboard width in pixels. Used only when UI Size = Custom." if="S_UIScale Custom"]
+int S_CustomWidth = 920;
 
-bool GlassTheme() { return S_GalaxyOn || g_Theme == UiTheme::Galaxy; }
+[Setting category="Appearance" name="Custom Height" description="Dashboard height in pixels. Used only when UI Size = Custom." if="S_UIScale Custom"]
+int S_CustomHeight = 620;
 
-[Setting category="Advanced" name="QA preview" description="Dev only: 0 off, 1 all days done, 2 CP tier mix, 3 finale only. Fills the dashboard with a mock 25-day season; preview data is never saved or submitted." min=0 max=3]
+[Setting category="Appearance" name="Position X" description="Horizontal position from the left screen edge (pixels). Used only when UI Size = Custom." if="S_UIScale Custom"]
+int S_PosX = 24;
+
+[Setting category="Appearance" name="Position Y" description="Vertical position from the top screen edge (pixels). Used only when UI Size = Custom." if="S_UIScale Custom"]
+int S_PosY = 40;
+
+[Setting category="Appearance" name="Lock Window To Settings" description="ON = window follows Custom size and position live. OFF = custom values apply once, then you can drag and resize freely." if="S_UIScale Custom"]
+bool S_LockWindowToSettings = true;
+
+// Large keeps the previous default (1.25), so existing users see no jump.
+float UiScaleValue(EUiScale s) {
+    if      (s == EUiScale::VerySmall)  return 0.85f;
+    else if (s == EUiScale::Small)      return 1.00f;
+    else if (s == EUiScale::Medium)     return 1.10f;
+    else if (s == EUiScale::ExtraLarge) return 1.45f;
+    else if (s == EUiScale::Huge)       return 1.70f;
+    else if (s == EUiScale::Custom)     return 1.25f;
+    return 1.25f; // Large
+}
+
+[Setting category="Appearance" name="Glass Opacity" description="Galaxy theme only: window tint strength. Lower values let more of the game show through." min=0.15 max=0.80 if="g_Theme Galaxy"]
+float S_GlassOpacity = 0.45f;
+
+// Galaxy is chosen only from the UI Theme dropdown - no separate toggle.
+bool GlassTheme() { return g_Theme == UiTheme::Galaxy; }
+
+[Setting category="Advanced" name="QA preview" description="Dev only: 0 off, 1 all days done, 2 CP tier mix, 3 finale only. Fills the dashboard with a mock 25-day season; preview data is never saved or submitted." min=0 max=3 if="S_Advanced"]
 int S_QaPreview = 0;
 
-[Setting category="Advanced" name="Debug overlay" description="Admin-only diagnostics: live plugin state and a button that writes one readable line to Openplanet.log."]
+[Setting category="Advanced" name="Debug overlay" description="Admin-only diagnostics: live plugin state and a button that writes one readable line to Openplanet.log." if="S_Advanced"]
 bool S_Debug = false;
 
 [Setting category="Appearance" name="Show snowflake colour token" description="Show the three-letter day colour token in the tile tooltip, never in the tile caption."]
@@ -53,16 +88,16 @@ bool S_TraditionalTiles = false;
 [Setting category="Sync" name="Auto sync" description="Refresh the leaderboard every 20 seconds in the background."]
 bool S_AutoSync = true;
 
-[Setting category="Event" name="Map UID to day" description="Comma-separated UID=day pairs for maps whose name has no #N, e.g. P_abc=3,P_def=7. The debug panel can add the current map."]
+[Setting category="Advanced" name="Map UID to day" description="Dev fallback: UID=day pairs for maps with no day in the name, e.g. P_abc=3. The server normally learns these from played maps." if="S_Advanced"]
 string S_MapUidDays = "";
 
-[Setting category="Event" name="Force current map as day" description="0 = auto-detect. Set 1-25 to treat the current map as that day (useful for testing)." min=0 max=25]
+[Setting category="Advanced" name="Force current map as day" description="Dev only: 0 = auto-detect; 1-25 treats the current map as that day for local testing." min=0 max=25 if="S_Advanced"]
 int S_MapDayOverride = 0;
 
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "0.8.12-dev";
+const string PLUGIN_VERSION = "0.8.13-dev";
 
 // ---------------------------------------------------------------------------
 // Tuning
@@ -73,27 +108,35 @@ const int GOAL_CP = 10;            // checkpoints needed to complete a day
 const int BASE_POINTS = 100;       // days 1..24
 const int FINALE_POINTS = 300;     // day 25
 const int BOUNTY_POINTS = 150;
-const int DEFAULT_BOUNTY_CP = 15;  // starting GrinchBot record
+const int DEFAULT_BOUNTY_CP = 15;  // starting MoonBot record
 // Must match BOT_HOLDER_ID in backend/worker.js. Identity, not the display
 // nickname, decides who owns a bounty record.
 const string BOT_HOLDER_ID = "grinchbot";
-// Run tiers are cosmetic only - points stay 100 / 300 / bounty 150.
-const int SILVER_CP = DEFAULT_BOUNTY_CP;   // 15 CP, the starting bounty record
-const int GOLD_CP = 30;            // top-tier run
 const int MAX_CP = 250;            // must match MAX_CP in backend/worker.js
-// Cosmetic milestone ladder. Scoring never reads this list: points stay
-// 100 / 300 / bounty 150. Keep the numbers here, not in UI strings.
+// Cosmetic milestone ladder is the SINGLE source for run tiers and milestones.
+// Scoring never reads this list: points stay 100 / 300 / bounty 150.
+// Keep the numbers here, not in UI strings.
 const int MILESTONE_1_CP = 1;
 const int MILESTONE_5_CP = 5;
 const int MILESTONE_10_CP = GOAL_CP;
-const int MILESTONE_15_CP = SILVER_CP;
-const int MILESTONE_30_CP = GOLD_CP;
+const int MILESTONE_15_CP = 15;
+const int MILESTONE_30_CP = 30;
 const int MILESTONE_50_CP = 50;
 const int MILESTONE_100_CP = 100;
 array<int> g_cpMilestones = {
     MILESTONE_1_CP, MILESTONE_5_CP, MILESTONE_10_CP, MILESTONE_15_CP,
     MILESTONE_30_CP, MILESTONE_50_CP, MILESTONE_100_CP
 };
+
+// Run tiers are cosmetic only. Their thresholds are milestone positions 3 and
+// 4, so editing the ladder above changes tiers, details, tooltip and HUD together.
+int SilverTierCp() {
+    return g_cpMilestones.Length > 3 ? g_cpMilestones[3] : MILESTONE_15_CP;
+}
+
+int GoldTierCp() {
+    return g_cpMilestones.Length > 4 ? g_cpMilestones[4] : MILESTONE_30_CP;
+}
 
 // Twenty-five distinct day colours, used as tile markers instead of the
 // gift glyph. The short token is the first three letters of the name.
@@ -165,7 +208,7 @@ const int ELF_VETERAN_DAYS = 10;   // badge threshold, both client and server
 [Setting category="General" name="Show dashboard on start" description="Open the GoalAdvent window when the game starts. Turn off to hide it until selected from the menu."]
 bool S_ShowOnStart = true;
 
-[Setting category="General" name="Test mode" description="Unlock all 25 days and allow submitting test CP. Not intended for the real event."]
+[Setting category="Advanced" name="Test mode" description="Dev only: unlock all days and submit test checkpoints. Leave off during the real event." if="S_Advanced"]
 bool S_TestMode = false;
 
 [Setting category="General" name="Show notifications" description="Enable in-game banners for completed days and bounties."]
@@ -177,13 +220,13 @@ bool S_ShowTips = true;
 [Setting category="General" name="Display name" description="Used only when the game login cannot be read."]
 string S_Nickname = "Player";
 
-[Setting category="Sync" name="Sync mode" description="0 = offline, 1 = shared folder, 2 = HTTP worker. Values outside 0-2 are ignored." min=0 max=2]
+[Setting category="Advanced" name="Sync mode" description="0 = automatic (uses the built-in worker when available), 1 = shared folder, 2 = forced HTTP worker. Normal play needs no change." min=0 max=2 if="S_Advanced"]
 int S_SyncMode = 0;
 
-[Setting category="Sync" name="Worker URL" description="Cloudflare Workers + D1 base URL, e.g. https://goaladvent.example.workers.dev (no trailing slash)."]
+[Setting category="Advanced" name="Worker URL" description="Advanced: override the built-in sync server URL. Leave empty to use the configured default worker." if="S_Advanced"]
 string S_ApiBaseUrl = "";
 
-[Setting category="Sync" name="Shared folder" description="SMB / OneDrive / Dropbox folder shared by all players."]
+[Setting category="Advanced" name="Shared folder" description="Only used in shared-folder sync mode: SMB / OneDrive / Dropbox folder shared by all players." if="S_Advanced"]
 string S_SharedFolder = "";
 
 [Setting category="Event" name="Event server keyword" description="Part of the event server name or login. Empty = accept any server (testing)."]

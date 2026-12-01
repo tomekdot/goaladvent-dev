@@ -66,14 +66,16 @@ const uias = src['UI.as'];
 const hunt = src['GoalHunt.as'];
 const sync = src['Sync.as'];
 const pairs = [
-  ['DAY_COUNT', 25], ['GOAL_CP', 10], ['GOLD_CP', 30], ['MAX_CP', 250],
+  ['DAY_COUNT', 25], ['GOAL_CP', 10], ['MILESTONE_30_CP', 30], ['MAX_CP', 250],
   ['BEST_OF_DAYS', 15], ['ELF_VETERAN_DAYS', 10],
   ['MAX_FEED_EVENTS', 15]
 ];
 for (const [name, expected] of pairs) {
   check('Config ' + name + ' = ' + expected, constValue(cfg, name) === expected);
 }
-check('SILVER_CP follows bounty record', /const int SILVER_CP\s*=\s*DEFAULT_BOUNTY_CP/.test(cfg));
+check('tier thresholds come from the milestone ladder',
+  /g_cpMilestones\[3\]/.test(cfg) && /g_cpMilestones\[4\]/.test(cfg) &&
+  constValue(cfg, 'MILESTONE_15_CP') === constValue(cfg, 'DEFAULT_BOUNTY_CP'));
 for (const [name, expected] of [
   ['DAY_COUNT', 25], ['GOAL_CP', 10], ['MAX_CP', 250], ['BEST_OF_DAYS', 15],
   ['ELF_VETERAN_DAYS', 10], ['MAX_EVENTS', 15]
@@ -262,7 +264,8 @@ for (let i = 0; i < cfgLines.length; i++) {
   if (!/name="/.test(attrs) || !/description="/.test(attrs)) {
     settingProblems.push('line ' + (i + 1) + ' missing name/description');
   }
-  if (/^(int|float)\s/.test(decl) && (!/min=/.test(attrs) || !/max=/.test(attrs))) {
+  const customSizeField = /S_UIScale Custom/.test(attrs); // deliberate type-in fields
+  if (/^(int|float)\s/.test(decl) && !customSizeField && (!/min=/.test(attrs) || !/max=/.test(attrs))) {
     settingProblems.push('line ' + (i + 1) + ' numeric without min/max');
   }
 }
@@ -405,8 +408,8 @@ check('server colour lock is untouched', /INSERT OR IGNORE INTO day_colours/.tes
 // --- display-only starter bot label -----------------------------------------
 const botFn = (uias.match(/string BountyBotTag\(int day\) \{[\s\S]*?\n\}/) || [''])[0];
 check('starter bot tag is generated', botFn.length > 0 && /DayColourIndex\(day\)/.test(botFn));
-check('starter bot label is Moon bot', /"Moon bot \| " \+ botTag/.test(uias) &&
-  /"Moon bot"/.test(uias) && !/"GrinchBot \| " \+ botTag/.test(uias));
+check('starter bot label is MoonBot', /"MoonBot \| " \+ botTag/.test(uias) &&
+  /"MoonBot"/.test(uias) && !/"GrinchBot \| " \+ botTag/.test(uias));
 check('starter record uses canonical bot id', /bool BountyIsStarter\(int day\)/.test(uias) &&
   /holderId == BOT_HOLDER_ID/.test(uias) && /g_bountyCp\[idx\] > DEFAULT_BOUNTY_CP/.test(uias));
 check('bot tag is display only', !/BountyBotTag/.test(worker) && /BOT_HOLDER_ID/.test(worker));

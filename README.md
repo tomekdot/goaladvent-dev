@@ -54,7 +54,7 @@ The server stores the best checkpoint count and earned points **per day** in D1.
 
 The player with the most checkpoints on a day holds the record and earns +150 pts.
 
-- Every day starts at **15 CP held by `GrinchBot`**.
+- Every day starts at **15 CP held by `MoonBot`**.
 - Equal CP is broken by the lower `timeMs` (the plugin sends 0 today).
 - The record owner is stored as the account id, not the mutable nickname.
 - The bonus is granted at most once per day per player, enforced by the D1 primary key.

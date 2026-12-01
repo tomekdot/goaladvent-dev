@@ -3,7 +3,7 @@
 // Theme.as owns every colour and radius; these wrappers read the active one.
 
 bool g_confirmReset = false;
-int g_activeTab = 0;   // 0 Calendar, 1 Leaderboard, 2 Live feed, 3 Bounties, 4 Finale
+int g_activeTab = 0;   // 0 Calendar, 1 Leaderboard, 2 Live feed, 3 Bounties
 bool g_windowSizeApplied = false;
 
 // One type scale for the whole dashboard - every text call uses one of these.
@@ -12,9 +12,9 @@ float FS_BODY = 15.0f;    // values, sentences, table rows
 float FS_TITLE = 18.0f;   // day title, app name, section headers
 
 float UiScale() {
-    float s = S_UiScale;
-    if (s < 1.0f) s = 1.0f;
-    if (s > 2.0f) s = 2.0f;
+    float s = UiScaleValue(S_UIScale);
+    if (s < 0.85f) s = 0.85f;
+    if (s > 1.70f) s = 1.70f;
     return s;
 }
 
@@ -80,8 +80,17 @@ vec4 DayColour(int day) {
 }
 
 string[] TabNames() {
-    string[] names = { "CALENDAR", "LEADERBOARD", "LIVE FEED", "BOUNTIES", "FINALE" };
+    string[] names = { "CALENDAR", "LEADERBOARD", "LIVE FEED", "BOUNTIES" };
     return names;
+}
+
+// Each tab carries the same kind of colour cue as a calendar tile, so the
+// active tab is recognisable without relying on a white fill.
+vec4 TabTint(int index) {
+    if (index == 0) return Gold();
+    if (index == 1) return Teal();
+    if (index == 2) return Emerald();
+    return Purple();
 }
 
 // Tab row geometry, shared by the drawing code and the window-width floor.
@@ -100,11 +109,11 @@ float TabButtonWidth(const string &in name) {
     float fallback = float(int(name.Length)) * 0.68f * FS_BODY;
     float labelW = measured > fallback ? measured : fallback;
     // FramePadding is 8 px on each side plus a 1 px border; 22 px leaves a
-    // small safety margin so FINALE can never be cut to "FI".
+    // small safety margin so a tab label is never cut short.
     return labelW + 22.0f * UiK();
 }
 
-// Five tab buttons, the four gaps between them, the sync button and the gap
+// Four tab buttons, the three gaps between them, the sync button and the gap
 // before it. The bar and the window floor both use this helper.
 float TabRowWidth() {
     string[] names = TabNames();
@@ -126,7 +135,7 @@ float GridMinWidth() { return 5.0f * GridTileMinW() + 4.0f * GridGap(); }
 // WindowPadding = 14 px per side; it applies to the main window and to every
 // child, including the workspace and the calendar grid. Counting only the
 // outer padding leaves the tab row one child padding short, which is what
-// clips FINALE and the fifth grid column.
+// clips the last tab and the fifth grid column.
 float WindowPadWidth()    { return 2.0f * 14.0f * UiK(); }
 float WorkspacePadWidth() { return 2.0f * 14.0f * UiK(); }
 float GridPadWidth()      { return 2.0f * 6.0f * UiK(); }
@@ -149,6 +158,19 @@ void ApplyUiScale() {
     FS_LABEL = 13.0f * s;
     FS_BODY = 15.0f * s;
     FS_TITLE = 18.0f * s;
+}
+
+// Presets scale the designed window; Custom uses the exact size from settings.
+vec2 ComputeWindowSize() {
+    if (S_UIScale == EUiScale::Custom) {
+        return vec2(float(S_CustomWidth), float(S_CustomHeight));
+    }
+    float baseW = S_ShowDayDetails ? 920.0f : 800.0f;
+    return vec2(baseW * UiK(), 620.0f * UiK());
+}
+
+bool CustomWindowLocked() {
+    return S_UIScale == EUiScale::Custom && S_LockWindowToSettings;
 }
 
 // ---------------------------------------------------------------------------
@@ -672,8 +694,8 @@ void RenderDayDetails() {
                    Text::StripFormatCodes(g_bountyHolder[day - 1]), Gold());
         DetailLine("GOAL", "Catch " + tostring(GOAL_CP) + " CP in one run | best " +
                    tostring(best) + " CP", TextMain());
-        DetailLine("RUN TIER", CpTierLabel(tier) + " | silver " + tostring(SILVER_CP) +
-                   " CP | gold " + tostring(GOLD_CP) + " CP", CpTierColour(tier));
+        DetailLine("RUN TIER", CpTierLabel(tier) + " | silver " + tostring(SilverTierCp()) +
+                   " CP | gold " + tostring(GoldTierCp()) + " CP", CpTierColour(tier));
         DetailLine("MILESTONE", MilestoneLabel(shownMilestone) + " | " + MilestoneText(best),
                    MilestoneColour(shownMilestone));
         DetailLine("SNOWFLAKE", SnowflakeRevealed(day)
@@ -1100,7 +1122,7 @@ void RenderFeedTab() {
 
 
 // Display-only decoration for the starter record at DEFAULT_BOUNTY_CP. The
-// bot label is "Moon bot | HEX", derived from stable data (day and colour
+// bot label is "MoonBot | HEX", derived from stable data (day and colour
 // index), never from a mutable nickname. Identity stays with holder_id.
 string BountyBotTag(int day) {
     string hex = "0123456789ABCDEF";
@@ -1120,7 +1142,7 @@ bool BountyIsStarter(int day) {
     string holderId = g_bountyHolderId[idx];
     if (holderId == BOT_HOLDER_ID) return true;
     if (holderId.Length > 0) return false;
-    return Text::StripFormatCodes(g_bountyHolder[idx]).Trim() == "GrinchBot" ||
+    return Text::StripFormatCodes(g_bountyHolder[idx]).Trim() == "MoonBot" ||
            Text::StripFormatCodes(g_bountyHolder[idx]).Trim() == "Moon bot";
 }
 
@@ -1151,10 +1173,18 @@ void RenderBountyTab() {
             TextTone(IsOffDay(day) ? Purple() : (g_opened[day - 1] ? Emerald() : TextMain()),
                      "DAY " + tostring(day));
             UI::TableSetColumnIndex(1);
-            if (IsOffDay(day)) UI::TextDisabled("Pursuit night");
-            else UI::Text(g_titles[day - 1]);
-            UI::SetItemTooltip(IsOffDay(day) ? "Pursuit night | no Goal Hunt today."
-                                             : g_titles[day - 1]);
+            // The MAP column shows the day's name, never the raw map name.
+            // A snowflake in that day's colour reveals the colour day by day.
+            TextTone(DayColour(day), Icons::SnowflakeO);
+            UI::SameLine(0, 6.0f * UiK());
+            string dayTitle = IsOffDay(day) ? "Pursuit night" : g_titles[day - 1];
+            if (IsOffDay(day)) UI::TextDisabled(dayTitle);
+            else TextTone(TextMain(), dayTitle);
+            string snowLine = SnowflakeRevealed(day)
+                ? "Snowflake " + DayColourToken(day) + " | " + DayColourName(day)
+                : "Snowflake ??? | not revealed";
+            UI::SetItemTooltip(dayTitle + "\n" + snowLine +
+                               (IsOffDay(day) ? " | no Goal Hunt today." : ""));
             int bountyCp = g_bountyCp[day - 1];
             bool starter = BountyIsStarter(day);
             string botTag = starter ? BountyBotTag(day) : "";
@@ -1169,7 +1199,7 @@ void RenderBountyTab() {
             bool mine = holderId.Length > 0 ? holderId == AccountId()
                                             : g_bountyHolder[day - 1] == LocalName();
             if (starter) {
-                TextTone(TextMuted(), "Moon bot | " + botTag);
+                TextTone(TextMuted(), "MoonBot | " + botTag);
                 UI::SetItemTooltip("Starter record | " + tostring(bountyCp) + " CP | bot " + botTag);
             } else {
                 if (mine) TextTone(DayColour(day), "you");
@@ -1204,93 +1234,6 @@ void DrawManiaPlanetMark(UI::DrawList@ dl, vec2 center, float radius, float alph
                    vec2(center.x + w - t * 2.2f, center.y - h), white);
 }
 
-void RenderFinaleTab() {
-    // No blue ManiaPlanet mark and no bottom button - just clean glass cards.
-    UI::PushStyleVar(UI::StyleVar::WindowPadding, vec2(8.0f * UiK(), 8.0f * UiK()));
-    UI::PushStyleVar(UI::StyleVar::ScrollbarSize, 0.0f);
-    UI::PushStyleColor(UI::Col::ChildBg, g_palette.containerBg);
-    int flags = UI::WindowFlags::NoScrollbar | UI::WindowFlags::NoScrollWithMouse;
-    if (UI::BeginChild("##goaladventFinale", vec2(0, 0), UI::ChildFlags::None, flags)) {
-        UI::DrawList@ dl = UI::GetWindowDrawList();
-        vec2 headerScreen = UI::GetCursorScreenPos();
-        float availW = UI::GetContentRegionAvail().x;
-
-        // 1. Header: title + final code on the left, status pill on the right.
-        UI::PushFontSize(FS_TITLE);
-        TextTone(Gold(), Icons::Trophy + "  THE BIG FINALE");
-        UI::PopFontSize();
-
-        UI::PushFontSize(FS_LABEL);
-        TextTone(TextMuted(), "FINAL CODE: " + FinalCode());
-        UI::PopFontSize();
-
-        bool raffleReady = OpenedCount() >= DAY_COUNT;
-        string pillTxt = raffleReady ? (Icons::Check + "  TICKET EARNED") : (Icons::Times + "  NEEDS " + tostring(DAY_COUNT) + "/" + tostring(DAY_COUNT));
-        vec4 pillCol = raffleReady ? Emerald() : TextMuted();
-        float pillW = UI::MeasureString(pillTxt, null, FS_LABEL).x + 18.0f * UiK();
-        float pillH = 24.0f * UiK();
-        vec4 pillRect = vec4(headerScreen.x + availW - pillW, headerScreen.y + 4.0f * UiK(), pillW, pillH);
-        dl.AddRectFilled(pillRect, g_palette.tileBg);
-        dl.AddRect(pillRect, MixCol(pillCol, g_palette.tileEdge, 0.45f), 0.0f, 1.0f);
-        vec2 ptSz = UI::MeasureString(pillTxt, null, FS_LABEL);
-        dl.AddText(vec2(pillRect.x + (pillW - ptSz.x) * 0.5f, pillRect.y + (pillH - ptSz.y) * 0.5f),
-                   pillCol, pillTxt, null, FS_LABEL);
-
-        UI::Dummy(vec2(0, 10.0f * UiK()));
-
-        // 2. Three glass cards side by side.
-        float gap = 8.0f * UiK();
-        float rowW = UI::GetContentRegionAvail().x;
-        float cardW = (rowW - 2.0f * gap) / 3.0f;
-        float cardH = 74.0f * UiK();
-
-        DrawGlassBoxCard(Icons::Gift, "GIFTS OPENED",
-                         tostring(OpenedCount()) + " / " + tostring(DAY_COUNT),
-                         Gold(), cardW, cardH);
-        UI::SameLine(0, gap);
-        DrawGlassBoxCard(Icons::Trophy, "TOTAL SCORE",
-                         tostring(TotalPoints()) + " pts",
-                         IceBlue(), cardW, cardH);
-        UI::SameLine(0, gap);
-        DrawGlassBoxCard(Icons::Crosshairs, "BOUNTIES",
-                         tostring(g_bountiesWon) + " won",
-                         Emerald(), cardW, cardH);
-
-        UI::Dummy(vec2(0, 12.0f * UiK()));
-
-        // 3. Flat, sharp progress bar.
-        DrawSectionHeader("FINALE PROGRESS");
-        float prog = float(OpenedCount()) / float(DAY_COUNT);
-        if (prog < 0.0f) prog = 0.0f;
-        if (prog > 1.0f) prog = 1.0f;
-        vec2 barPos = UI::GetCursorScreenPos();
-        float barW = UI::GetContentRegionAvail().x;
-        float barH = 8.0f * UiK();
-        dl.AddRectFilled(vec4(barPos.x, barPos.y, barW, barH), g_palette.tileFooter);
-        if (prog > 0.0f) {
-            dl.AddRectFilled(vec4(barPos.x, barPos.y, barW * prog, barH),
-                             raffleReady ? Emerald() : IceBlue());
-        }
-        dl.AddRect(vec4(barPos.x, barPos.y, barW, barH), g_palette.tileEdge, 0.0f, 1.0f);
-        UI::Dummy(vec2(barW, barH + 10.0f * UiK()));
-
-        // 4. Badges + finale rules (no extra button at the bottom).
-        DrawStatCard(Icons::Star, "YOUR BADGES", BadgeShort(), IceBlue());
-        UI::Dummy(vec2(0, 10.0f * UiK()));
-
-        UI::PushFontSize(FS_BODY);
-        TextTone(raffleReady ? Emerald() : TextMuted(),
-                 raffleReady ? (Icons::CheckCircle + "  Raffle ticket earned.")
-                             : "Raffle needs " + tostring(DAY_COUNT) + "/" + tostring(DAY_COUNT) + " gifts opened.");
-        TextToneWrapped(TextMuted(),
-            "The event runs 1-25 December UTC. The raffle is drawn after the window closes.");
-        UI::PopFontSize();
-    }
-    UI::EndChild();
-    UI::PopStyleColor();
-    UI::PopStyleVar(2);
-}
-
 // ---------------------------------------------------------------------------
 // Workspace & Dashboard (no footer, full height, glass buttons)
 // ---------------------------------------------------------------------------
@@ -1303,6 +1246,7 @@ void RenderWorkspace() {
     int wsFlags = UI::WindowFlags::NoScrollbar | UI::WindowFlags::NoScrollWithMouse;
     if (UI::BeginChild("##goaladventWorkspace", vec2(0, 0), UI::ChildFlags::None, wsFlags)) {
         string[] tabNames = TabNames();
+        if (g_activeTab < 0 || g_activeTab >= int(tabNames.Length)) g_activeTab = 0;
 
         UI::PushFontSize(FS_BODY);
         UI::PushStyleVar(UI::StyleVar::FramePadding, vec2(8.0f * UiK(), 4.0f * UiK()));
@@ -1313,15 +1257,20 @@ void RenderWorkspace() {
         float tabH = 28.0f * UiK();
         float syncW = SyncButtonWidth();
 
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < int(tabNames.Length); i++) {
             if (i > 0) UI::SameLine(0, TabGap());
             bool active = (g_activeTab == i);
-            // Grey by default; hover only changes the shade. The active tab is
-            // marked by brighter text and a stronger border, never a white fill.
-            vec4 txt = active ? TextMain() : TextMuted();
-            vec4 brd = active ? g_palette.borderStrong : g_palette.tileEdge;
+            // Same visual language as a calendar tile: each tab has its own
+            // tint. The active one uses the full colour for text and border,
+            // inactive ones stay muted; no white fill.
+            vec4 tint = TabTint(i);
+            vec4 txt = active ? tint : TextMuted();
+            vec4 brd = active ? tint : g_palette.tileEdge;
+            vec4 bg = active
+                ? vec4(tint.x * 0.18f, tint.y * 0.18f, tint.z * 0.18f, 0.85f)
+                : g_palette.tabBg;
 
-            UI::PushStyleColor(UI::Col::Button, g_palette.tabBg);
+            UI::PushStyleColor(UI::Col::Button, bg);
             UI::PushStyleColor(UI::Col::ButtonHovered, g_palette.tabHoverBg);
             UI::PushStyleColor(UI::Col::ButtonActive, g_palette.tabHoverBg);
             UI::PushStyleColor(UI::Col::Text, txt);
@@ -1355,7 +1304,6 @@ void RenderWorkspace() {
         else if (g_activeTab == 1) RenderLeaderboardTab();
         else if (g_activeTab == 2) RenderFeedTab();
         else if (g_activeTab == 3) RenderBountyTab();
-        else if (g_activeTab == 4) RenderFinaleTab();
     }
     UI::EndChild();
     UI::PopStyleVar(2);
@@ -1373,35 +1321,41 @@ void RenderDashboard() {
     // between the outer window and the drawn content: the window itself, the
     // workspace child (it inherits WindowPadding) and the calendar grid child.
     // WorkspaceMinWidth() takes the widest of the measured tab row, the 5x5
-    // grid at its tile minimum and the 68% details column, so neither FINALE
-    // nor the fifth calendar column is clipped at the minimum.
-    // Generous floor: earlier estimates still clipped FINALE at the window
-    // minimum, so keep a wide safety margin above the computed requirement.
+    // grid at its tile minimum and the 68% details column, so neither the last
+    // tab nor the fifth calendar column is clipped at the minimum.
+    // Generous floor: earlier estimates still clipped the tab row at the
+    // window minimum, so keep a wide safety margin above the computed value.
     float minW = WorkspaceMinWidth() + WorkspacePadWidth() + WindowPadWidth() +
                  140.0f * UiK();
     float minH = (S_ShowDayDetails ? 460.0f : 400.0f) * UiK();
 
-    float winW = (S_ShowDayDetails ? 920.0f : 800.0f) * UiK();
-    if (winW < minW + 60.0f * UiK()) winW = minW + 60.0f * UiK();
-    float winH = 620.0f * UiK();
-    if (winH < minH) winH = minH;
-    UI::SetNextWindowSize(int(winW), int(winH), UI::Cond::FirstUseEver);
+    vec2 winSize = ComputeWindowSize();
+    bool applyAlways = CustomWindowLocked();
+    if (winSize.x < minW + 60.0f * UiK()) winSize.x = minW + 60.0f * UiK();
+    if (winSize.y < minH) winSize.y = minH;
+    UI::SetNextWindowSize(int(winSize.x), int(winSize.y),
+                          applyAlways ? UI::Cond::Always : UI::Cond::FirstUseEver);
     UI::SetNextWindowSizeConstraints(int(minW), int(minH), 4000, 4000);
-    if (!g_windowSizeApplied) {
+    if (CustomWindowLocked()) {
+        UI::SetNextWindowPos(int(S_PosX), int(S_PosY), UI::Cond::Always);
+    } else if (!g_windowSizeApplied) {
         UI::SetNextWindowPos(24, 40, UI::Cond::FirstUseEver);
         g_windowSizeApplied = true;
     }
     int winFlags = UI::WindowFlags::NoScrollbar |
                    UI::WindowFlags::NoScrollWithMouse;
+    // Window background is painted DURING Begin(), so the palette must be
+    // pushed before it - otherwise Galaxy glass opacity has no effect.
+    PushDashboardStyle();
     if (!UI::Begin("GoalAdvent 2026", g_showCalendar, winFlags)) {
         UI::End();
+        PopDashboardStyle();
         return;
     }
 
-    PushDashboardStyle();
     RenderWorkspace();
-    PopDashboardStyle();
     UI::End();
+    PopDashboardStyle();
 }
 
 // ---------------------------------------------------------------------------

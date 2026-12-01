@@ -43,7 +43,7 @@ Installation instructions for testers:
 | `goalmas player` | Reaction to the pinned installation post |
 | `bounty hunter` | Current daily record holder; changes every day |
 
-`GrinchBot` is the mascot and the starting bounty holder (15 CP).
+`MoonBot` is the mascot and the starting bounty holder (15 CP).
 
 ---
 
@@ -73,7 +73,7 @@ Installation instructions for testers:
 
 > **GoalAdvent 2026 - a 25-day Goal Hunt advent for ManiaPlanet 4**
 > Collect checkpoints on the daily `#N Goal Hunt` map. 10 CP in one run completes a day.
-> • Beat GrinchBot's 15 CP record and steal the bounty (+150 pts)
+> • Beat MoonBot's 15 CP record and steal the bounty (+150 pts)
 > • Premiere day pays x2 (server UTC decides)
 > • Best 15 of 24 days count - miss a day, keep the run
 > • Pursuit Tuesdays (1, 8, 15, 22): no Goal Hunt, your streak is safe
@@ -91,7 +91,7 @@ Titles and hints are in `src/Calendar.as` (`g_titles`, `g_hints`).
 
 ### Bounty takeover - optional extra post
 
-> 🎯 {player} just stole the day {N} bounty with {X} CP. GrinchBot is not amused.
+> 🎯 {player} just stole the day {N} bounty with {X} CP. MoonBot is not amused.
 
 ### Install-check day - 28 Nov
 

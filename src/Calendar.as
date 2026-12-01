@@ -184,8 +184,8 @@ int ClampCp(int cp) {
 
 // 0 = below the goal, 1 = day complete, 2 = silver, 3 = gold.
 int CpTier(int cp) {
-    if (cp >= GOLD_CP) return 3;
-    if (cp >= SILVER_CP) return 2;
+    if (cp >= GoldTierCp()) return 3;
+    if (cp >= SilverTierCp()) return 2;
     if (cp >= GOAL_CP) return 1;
     return 0;
 }
@@ -388,7 +388,7 @@ void ResetProgress() {
         g_bests[i] = 0;
         g_points[i] = 0;
         g_bountyCp[i] = DEFAULT_BOUNTY_CP;
-        g_bountyHolder[i] = "GrinchBot";
+        g_bountyHolder[i] = "MoonBot";
         g_bountyHolderId[i] = BOT_HOLDER_ID;
         g_bountyClaimed[i] = false;
         g_dayColourIndex[i] = 0;
@@ -411,7 +411,7 @@ void ApplyQaPreview() {
         g_bountyClaimed[i] = false;
         g_bountyHolder[i] = "QA Bot";
         g_bountyHolderId[i] = "qa-bot";
-        g_bountyCp[i] = S_QaPreview == 3 ? DEFAULT_BOUNTY_CP : GOLD_CP;
+        g_bountyCp[i] = S_QaPreview == 3 ? DEFAULT_BOUNTY_CP : GoldTierCp();
         if (!open) {
             g_bests[i] = 0;
             g_points[i] = 0;
@@ -419,9 +419,9 @@ void ApplyQaPreview() {
         }
         if (S_QaPreview == 2) {
             int mode = i % 3;
-            g_bests[i] = mode == 0 ? GOAL_CP : (mode == 1 ? SILVER_CP : GOLD_CP);
+            g_bests[i] = mode == 0 ? GOAL_CP : (mode == 1 ? SilverTierCp() : GoldTierCp());
         } else {
-            g_bests[i] = S_QaPreview == 3 ? GOLD_CP : SILVER_CP;
+            g_bests[i] = S_QaPreview == 3 ? GoldTierCp() : SilverTierCp();
         }
         g_points[i] = finale ? FINALE_POINTS : BASE_POINTS;
     }
