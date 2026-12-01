@@ -103,6 +103,13 @@ string ApiUrl() {
     return url;
 }
 
+// Only the official worker may publish scores. A localhost or third-party URL
+// is accepted as "configured" but never counts towards the real leaderboard:
+// SyncNow() and Main() downgrade it to offline mode.
+bool IsOfficialApiUrl() {
+    return ApiUrl() == DEFAULT_API_URL.Trim();
+}
+
 // ---------------------------------------------------------------------------
 // Shared folder transport (SMB / OneDrive / Dropbox)
 // ---------------------------------------------------------------------------
@@ -464,7 +471,7 @@ void SyncNow() {
     if (S_SyncMode == 1) {
         WriteFolderFile();
         RefreshFolderBoard();
-    } else if (S_SyncMode == 2) {
+    } else if (S_SyncMode == 2 && IsOfficialApiUrl()) {
         // SyncState() yields on the HTTP request. It must run in a coroutine:
         // calling it from Render()/UI throws "Attempted to suspend in script
         // context that does not support suspension".

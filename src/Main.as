@@ -41,8 +41,11 @@ void Main() {
         g_status = "QA preview active | progress is not saved or submitted.";
     }
 
-    // Zero-setup sync: a baked or configured worker URL wins over offline mode.
-    if (S_SyncMode == 0 && ApiUrl().Length > 0) S_SyncMode = 2;
+    // Zero-setup sync: only the OFFICIAL worker URL may publish scores. A
+    // localhost or third-party URL is downgraded to offline mode so it can never
+    // feed the real leaderboard (anti-cheat).
+    if (S_SyncMode == 0 && ApiUrl().Length > 0 && IsOfficialApiUrl()) S_SyncMode = 2;
+    if (S_SyncMode == 2 && !IsOfficialApiUrl()) S_SyncMode = 0;
 
     if (S_ShowOnStart) g_showCalendar = true;
 
