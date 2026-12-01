@@ -761,6 +761,7 @@ void Coroutine_SubmitCp() {
     if (code == 200) {
         g_submitRetries = 0;
         if (cp > g_lastSentCp) g_lastSentCp = cp;
+        AddBadge("GOALMAS-PARTICIPANT");
         g_status = "Sent " + tostring(cp) + " CP to the event server.";
         // Persist the full run (10 -> 30 CP) after each successful upload;
         // CompleteDay() returns early on later CP, so it cannot save them.

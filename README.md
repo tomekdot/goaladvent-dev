@@ -48,7 +48,7 @@ The worker URL is baked in, so the plugin switches to online mode on its own. Pl
 
 **Best 15 of 24 days count**, and the finale always counts on top. Missing days never destroy a run.
 
-The server stores the best checkpoint count and earned points **per day** in D1. The leaderboard sorts days 1–24 by points, takes the top 15 and adds the finale. This is exactly the `TOTAL SCORE` shown in the finale tab, so the local view and the online ranking always agree.
+The server stores the best checkpoint count and earned points **per day** in D1. The leaderboard sorts days 1–24 by points, takes the top 15 and adds the finale. This is exactly the `TOTAL SCORE` shown in the dashboard, so the local view and the online ranking always agree. Only the official worker may publish scores.
 
 ### 🛡️ Bounty
 
@@ -75,7 +75,7 @@ Tiers appear in the tile outline, day details, tooltip and HUD. **Points never c
 
 ### 🎖️ Badges
 
-`GOALMAS-2026`, `GOALMAS-PLAYER`, `BOUNTY-HUNTER`, `ELF-VETERAN`, `GOALMAS-24`, `FINALIST`, plus `PURSUIT` and `MP-GALAXY`.
+`GOALMAS-2026`, `GOALMAS-PLAYER`, `GOALMAS-PARTICIPANT`, `BOUNTY-HUNTER`, `ELF-VETERAN`, `GOALMAS-24`, `FINALIST`, plus `PURSUIT` and `MP-GALAXY`.
 
 Thresholds: 10 and 24 completed days; `FINALIST` requires all 25.
 
@@ -83,7 +83,7 @@ Thresholds: 10 and 24 completed days; `FINALIST` requires all 25.
 
 ## ✨ Features
 
-- 🖥️ **Dashboard**: compact tab bar, 5×5 calendar, day details, leaderboard, live feed, per-day bounty board, finale tab, HUD and banner. The window is movable and manually resizable; the grid and tables follow the content region. State is shown by tile icon, caption and border (no corner badges).
+- 🖥️ **Dashboard**: compact tab bar, 5×5 calendar, day details, leaderboard, live feed, per-day bounty board, HUD and banner. The window is movable and manually resizable; the grid and tables follow the content region. State is shown by tile icon, caption and border (no corner badges).
 - 💬 **Discord feed**: the worker mirrors bounty takeovers and first clears to a channel webhook, so `#goalmas-leaderboard` updates by itself.
 - 🌗 **Two colour themes** sharing one layout (see [Themes](#-themes)).
 

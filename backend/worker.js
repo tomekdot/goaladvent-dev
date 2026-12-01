@@ -564,6 +564,8 @@ ${rows(events, ["created_at", "msg"])}</table></body></html>`;
         : String(name || "Player").slice(0, MAX_NAME_LEN);
       const bests = player ? normalizeBests(safeParse(player.bests, {})) : {};
       const badges = new Set(badgesFor(accountId, player ? safeParse(player.badges, []) : []));
+// Anyone who actually plays (submits a run) earns the participation badge.
+badges.add("GOALMAS-PARTICIPANT");
 
       const mult = isPremiere(day, now) ? 2 : 1;
       const isFinale = day === DAY_COUNT;
