@@ -128,7 +128,8 @@ cumulative total in `day_cp(bucket_date, account_id, day)` and returns it as
 
 Milestones are a cosmetic ladder: `MILESTONE_5_CP`, `MILESTONE_10_CP`,
 `MILESTONE_15_CP`, `MILESTONE_30_CP`, `MILESTONE_50_CP`, `MILESTONE_100_CP`,
-collected in `g_cpMilestones`. `Calendar.as` derives the last/next milestone,
+`MILESTONE_200_CP`, `MILESTONE_300_CP`, `MILESTONE_500_CP`, collected in
+`g_cpMilestones`. `Calendar.as` derives the last/next milestone,
 a progress fraction and the display strings from that list. The HUD, day
 details and tile tooltip read those helpers; no badge or point value uses them.
 
@@ -198,7 +199,10 @@ The stored `[Setting]` default remains `0`; the effective mode is `2`.
 Only the official worker may publish: `IsOfficialApiUrl()` downgrades any other
 URL, and `IsLocalServer()` refuses to credit CP on a `localhost` / loopback
 server. Those servers can be restarted without limit, so their runs are
-self-reported; only a real server can score.
+self-reported; only a real server can score. An MP4 local server reports
+`ServerName` = the host login and `ServerHost` = `#SRV#`, so the reliable
+signal is `ClientIsServer()` (`app.Network.IsServer`), not the address text.
+Feed events never raise a banner; they stay in the feed log.
 
 **Coroutine rule:** any function containing `yield()` or `sleep()` must run in
 a coroutine. `SyncState()` and `Coroutine_SubmitCp()` yield on HTTP, so UI
@@ -226,7 +230,7 @@ routes:
 - `GET /` - health JSON `{ ok: true, service: "goalmas", goalCp: 10, days: 25 }`.
 - `GET /state?accountId=...` - player state, leaderboard, map bindings, feed.
 - `POST /submit` - body `{ accountId, name, day, cpCount, timeMs, mapUid }`.
-  Validates day 1-25 and cpCount 1-250, records bounty/UID, recomputes points.
+  Validates day 1-25 and cpCount 1-500, records bounty/UID, recomputes points.
 - `GET /admin?token=...` - read-only HTML dashboard. Returns 404 when
   `ADMIN_TOKEN` is unset or does not match.
 

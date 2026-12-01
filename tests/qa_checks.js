@@ -66,7 +66,7 @@ const uias = src['UI.as'];
 const hunt = src['GoalHunt.as'];
 const sync = src['Sync.as'];
 const pairs = [
-  ['DAY_COUNT', 25], ['GOAL_CP', 10], ['MILESTONE_30_CP', 30], ['MAX_CP', 250],
+  ['DAY_COUNT', 25], ['GOAL_CP', 10], ['MILESTONE_30_CP', 30], ['MAX_CP', 500],
   ['BEST_OF_DAYS', 15], ['ELF_VETERAN_DAYS', 10],
   ['MAX_FEED_EVENTS', 15]
 ];
@@ -77,7 +77,7 @@ check('tier thresholds come from the milestone ladder',
   /g_cpMilestones\[3\]/.test(cfg) && /g_cpMilestones\[4\]/.test(cfg) &&
   constValue(cfg, 'MILESTONE_15_CP') === constValue(cfg, 'DEFAULT_BOUNTY_CP'));
 for (const [name, expected] of [
-  ['DAY_COUNT', 25], ['GOAL_CP', 10], ['MAX_CP', 250], ['BEST_OF_DAYS', 15],
+  ['DAY_COUNT', 25], ['GOAL_CP', 10], ['MAX_CP', 500], ['BEST_OF_DAYS', 15],
   ['ELF_VETERAN_DAYS', 10], ['MAX_EVENTS', 15]
 ]) {
   const m = worker.match(new RegExp('const ' + name + ' = ([0-9]+)'));
@@ -97,6 +97,13 @@ check('tiers used by tiles', has(uias, 'CpTierColour(cpTier)'));
 check('tiers used by details', has(uias, 'RUN TIER') && has(uias, 'CpTierLabel(tier)'));
 check('tiers used by HUD', has(uias, 'Best " + tostring(best)'));
 check('tiers used by tooltip', has(uias, '"Best: " + tostring(best)'));
+check('tier 10 CP is named bronze',
+  /if \(tier == 1\) return "bronze";/.test(cal) &&
+  /if \(tier == 1\) return Bronze\(\);/.test(uias) &&
+  /" CP \| silver " \+ tostring\(SilverTierCp\(\)\)/.test(uias));
+check('tiers are 10 / 15 / 30 CP',
+  constValue(cfg, 'GOAL_CP') === 10 &&
+  constValue(cfg, 'MILESTONE_15_CP') === 15 && constValue(cfg, 'MILESTONE_30_CP') === 30);
 
 // --- server authority -------------------------------------------------------
 for (const needle of ['serverMonth', 'serverDate', 'serverDay', 'resetEpoch']) {
@@ -106,7 +113,7 @@ check('worker gates future days', has(worker, 'dayAllowedByServer') && has(worke
 check('plugin handles HTTP 403', has(hunt, 'code == 403') && has(hunt, 'check the PC clock'));
 check('worker tie-break by timeMs', has(worker, 'excluded.ms < bounties.ms'));
 check('bounty bonus is unique per day', /PRIMARY KEY \(day, account_id\)/.test(worker) && /PRIMARY KEY \(day, account_id\)/.test(schema));
-check('worker accepts CP above 30', has(worker, 'const MAX_CP = 250') && !/cpCount\s*>\s*(15|30)/.test(worker));
+check('worker accepts CP above 30', has(worker, 'const MAX_CP = 500') && !/cpCount\s*>\s*(15|30)/.test(worker));
 check('GoalHuntArena bypasses server gate', /bool arenaMap = IsGoalHuntMapType\(mapType\)/.test(hunt) && /if \(!arenaMap && !OnEventServer\(\)\) return 0;/.test(hunt));
 check('arena map falls back to selected day', /return g_selectedDay;/.test(hunt));
 check('titlepack strips author suffix', /int at = id\.IndexOf\("@"\)/.test(hunt) && /current\.StartsWith\(allowed\)/.test(hunt));
@@ -169,8 +176,8 @@ const milestoneValues = milestoneDecls.map((decl) => {
   const rhs = (decl.match(/=\s*([^;]+)/) || [])[1].trim();
   return resolveConst(rhs, new Set());
 });
-check('milestone ladder is 1/5/10/15/30/50/100',
-  JSON.stringify(milestoneValues) === JSON.stringify([1, 5, 10, 15, 30, 50, 100]),
+check('milestone ladder is 1/5/10/15/30/50/100/200/300/500',
+  JSON.stringify(milestoneValues) === JSON.stringify([1, 5, 10, 15, 30, 50, 100, 200, 300, 500]),
   milestoneValues.join("/"));
 check('milestones are defined as constants, not UI literals',
   /array<int> g_cpMilestones = \{/.test(cfg) &&
@@ -195,10 +202,11 @@ check('milestones shown in HUD, details and tooltip',
         (nextM(cp) || Infinity) > (nextM(cp + 1) || Infinity)) monotonic = false;
     if (lastM(cp) > cp || (nextM(cp) && nextM(cp) <= cp)) monotonic = false;
   }
-  check('milestone display is monotonic', monotonic && milestoneValues.length === 7);
+  check('milestone display is monotonic', monotonic && milestoneValues.length === 10);
   check('5 CP reaches the first milestone', lastM(5) === 5 && nextM(5) === 10);
   check('10 CP shows 5 to go', lastM(10) === 10 && nextM(10) === 15 && nextM(10) - 10 === 5);
-  check('all milestones reached at 100 CP', lastM(100) === 100 && nextM(100) === 0);
+  check('100 CP shows 200 to go', lastM(100) === 100 && nextM(100) === 200 && nextM(100) - 100 === 100);
+  check('all milestones reached at 500 CP', lastM(500) === 500 && nextM(500) === 0);
 }
 check('milestones never change scoring',
   /const int BASE_POINTS = 100/.test(cfg) && /const int FINALE_POINTS = 300/.test(cfg) &&
@@ -373,9 +381,13 @@ check('in-race HUD is opt-in and off by default',
   /void RenderGoalHuntHud\(\) \{\s*if \(!S_ShowHud\) return;/.test(uias));
 check('local servers never score',
   /bool IsLocalServer\(\)/.test(hunt) &&
-  /srv\.Contains\("127\.0\.0\.1"\)/.test(hunt) &&
+  /bool IsLocalHostText\(/.test(hunt) &&
+  /s\.Contains\("127\.0\.0\.1"\)/.test(hunt) &&
   /if \(IsLocalServer\(\)\) \{/.test(hunt) &&
   /g_submitPending = false;/.test(hunt));
+check('feed events never raise a banner',
+  !/ShowBanner\(g_lastTopEvent\)/.test(sync) &&
+  /g_lastTopEvent = g_liveFeed\[0\]/.test(sync));
 check('Pursuit bonus window is 19:00-02:00 UTC',
   /PURSUIT_BONUS_START_HOUR_UTC = 19/.test(cfg) &&
   /PURSUIT_BONUS_END_HOUR_UTC = 2/.test(cfg) &&
@@ -434,9 +446,9 @@ const milestoneColours = (cfg.match(/array<vec4> g_milestoneColours = \{([^}]*)\
 const milestoneMineralsCfg = (cfg.match(/array<string> g_milestoneMinerals = \{([^}]*)\}/) || [])[1] || '';
 const listCount = (s) => (s.match(/,/g) || []).length + (s.trim() ? 1 : 0);
 check('milestone colour arrays align with minerals',
-  listCount(milestoneColourNames) === 7 &&
-  (milestoneColours.match(/vec4\(/g) || []).length === 7 &&
-  listCount(milestoneMineralsCfg) === 7);
+  listCount(milestoneColourNames) === 10 &&
+  (milestoneColours.match(/vec4\(/g) || []).length === 10 &&
+  listCount(milestoneMineralsCfg) === 10);
 check('Calendar pairs milestone mineral with colour name',
   /string MilestoneLabel\(int value\)/.test(cal) &&
   /string MilestoneColourName\(int value\)/.test(cal) &&
@@ -580,8 +592,8 @@ async function workerGuardChecks() {
       lower.status === 200 && lowerState.bountyHolderAccountId === 'qa-c',
       lowerState.bountyHolderAccountId);
 
-    const tooMany = await submit('qa-e', 'Eve', 251, 15);
-    check('functional CP ceiling is 250', tooMany.status === 400, 'HTTP ' + tooMany.status);
+    const tooMany = await submit('qa-e', 'Eve', 501, 15);
+    check('functional CP ceiling is 500', tooMany.status === 400, 'HTTP ' + tooMany.status);
 
     // Future day is refused; a day already open is accepted. These use the
     // production env so the QA off-season flag cannot mask the calendar gate.

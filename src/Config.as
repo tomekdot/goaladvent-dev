@@ -100,7 +100,7 @@ int S_MapDayOverride = 0;
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "0.8.16-dev";
+const string PLUGIN_VERSION = "0.8.17-dev";
 
 // ---------------------------------------------------------------------------
 // Tuning
@@ -120,7 +120,7 @@ const int DEFAULT_BOUNTY_CP = 15;  // starting MoonBot record
 // Must match BOT_HOLDER_ID in backend/worker.js. Identity, not the display
 // nickname, decides who owns a bounty record.
 const string BOT_HOLDER_ID = "grinchbot";
-const int MAX_CP = 250;            // must match MAX_CP in backend/worker.js
+const int MAX_CP = 500;            // must match MAX_CP in backend/worker.js
 // Cosmetic milestone ladder is the SINGLE source for run tiers and milestones.
 // Scoring never reads this list: points stay 100 / 300 / bounty 150.
 // Keep the numbers here, not in UI strings.
@@ -131,13 +131,18 @@ const int MILESTONE_15_CP = 15;
 const int MILESTONE_30_CP = 30;
 const int MILESTONE_50_CP = 50;
 const int MILESTONE_100_CP = 100;
+const int MILESTONE_200_CP = 200;
+const int MILESTONE_300_CP = 300;
+const int MILESTONE_500_CP = 500;
 array<int> g_cpMilestones = {
     MILESTONE_1_CP, MILESTONE_5_CP, MILESTONE_10_CP, MILESTONE_15_CP,
-    MILESTONE_30_CP, MILESTONE_50_CP, MILESTONE_100_CP
+    MILESTONE_30_CP, MILESTONE_50_CP, MILESTONE_100_CP,
+    MILESTONE_200_CP, MILESTONE_300_CP, MILESTONE_500_CP
 };
 
-// Run tiers are cosmetic only. Their thresholds are milestone positions 3 and
-// 4, so editing the ladder above changes tiers, details, tooltip and HUD together.
+// Run tiers are cosmetic only: bronze starts at GOAL_CP, silver and gold are
+// milestone positions 3 and 4, so editing the ladder above changes tiers,
+// details, tooltip and HUD together.
 int SilverTierCp() {
     return g_cpMilestones.Length > 3 ? g_cpMilestones[3] : MILESTONE_15_CP;
 }
@@ -181,13 +186,15 @@ array<vec4> g_dayColoursRgb = {
 
 // Milestone minerals, aligned with g_cpMilestones below.
 array<string> g_milestoneMinerals = {
-    "Quartz", "Garnet", "Topaz", "Ruby", "Sapphire", "Emerald", "Diamond"
+    "Quartz", "Garnet", "Topaz", "Ruby", "Sapphire", "Emerald", "Diamond",
+    "Onyx", "Amethyst", "Meteorite"
 };
 // One fixed colour per milestone, parallel to g_milestoneMinerals and
 // g_cpMilestones. Names are display-only; the values mirror palette shades so
 // a milestone reads like a day colour without touching scoring or tile borders.
 array<string> g_milestoneColourNames = {
-    "Silver", "Crimson", "Gold", "Rose", "Azure", "Emerald", "Ice"
+    "Silver", "Crimson", "Gold", "Rose", "Azure", "Emerald", "Ice",
+    "Graphite", "Violet", "Copper"
 };
 array<vec4> g_milestoneColours = {
     vec4(0.900, 0.900, 0.920, 1.000),  // Silver  | Quartz
@@ -196,7 +203,10 @@ array<vec4> g_milestoneColours = {
     vec4(0.680, 0.411, 0.829, 1.000),  // Rose    | Ruby
     vec4(0.411, 0.644, 0.829, 1.000),  // Azure   | Sapphire
     vec4(0.360, 0.780, 0.520, 1.000),  // Emerald | Emerald
-    vec4(0.920, 0.960, 1.000, 1.000)   // Ice     | Diamond
+    vec4(0.920, 0.960, 1.000, 1.000),  // Ice     | Diamond
+    vec4(0.420, 0.440, 0.500, 1.000),  // Graphite | Onyx
+    vec4(0.620, 0.440, 0.880, 1.000),  // Violet  | Amethyst
+    vec4(0.850, 0.600, 0.360, 1.000)   // Copper  | Meteorite
 };
 // Server-locked colour index per day (0 = not claimed yet). The worker sets it
 // on the first 15 CP submit for that day; clients only mirror it.

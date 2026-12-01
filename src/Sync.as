@@ -379,10 +379,9 @@ void ApplyState(const string &in body) {
             string line = CleanNotifyText(string(entry));
             if (line.Length > 0) g_liveFeed.InsertLast(line);
         }
-        if (g_liveFeed.Length > 0 && g_liveFeed[0] != g_lastTopEvent) {
-            g_lastTopEvent = g_liveFeed[0];
-            ShowBanner(g_lastTopEvent);
-        }
+        // The feed is a log, never a toast: another player's run must not
+        // interrupt the game with a banner. g_lastTopEvent stays for Debug.
+        if (g_liveFeed.Length > 0) g_lastTopEvent = g_liveFeed[0];
     }
 
     // Server-learned map UIDs: new maps work for everyone after the first run.

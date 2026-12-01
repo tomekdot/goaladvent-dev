@@ -50,7 +50,7 @@ const SILVER_CP = 15;   // must match SILVER_CP in src/Config.as
 const STARTER_BADGE = "GOALMAS-2026";
 const MAX_EVENTS = 15;
 const ELF_VETERAN_DAYS = 10;   // must match ELF_VETERAN_DAYS in src/Config.as
-const MAX_CP = 250;   // reject forged/huge values without imposing a real limit
+const MAX_CP = 500;   // reject forged/huge values without imposing a real limit
 // Event days roll at 02:00 UTC, not at midnight. A run at 01:59 UTC belongs to
 // the previous bucket; 02:00 UTC starts a fresh one. Must match
 // DAY_ROLLOVER_HOUR_UTC in src/Config.as.

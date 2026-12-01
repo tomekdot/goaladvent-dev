@@ -211,7 +211,7 @@ string CpTierLabel(int tier) {
 string CpTierColourName(int tier) {
     if (tier >= 3) return "gold";
     if (tier == 2) return "silver";
-    if (tier == 1) return "emerald";
+    if (tier == 1) return "bronze";
     return "gray";
 }
 

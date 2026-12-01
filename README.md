@@ -67,13 +67,13 @@ Tiers appear in the tile outline, day details, tooltip and HUD. **Points never c
 
 | Tier | Checkpoints |
 |---|---|
-| Completed (emerald) | 10 |
+| Completed (bronze) | 10 |
 | Silver | 15 |
 | Gold | 30 |
 
 ### 📈 Milestones (cosmetic)
 
-1 / 5 / 10 / 15 / 30 / 50 / 100 CP, each paired with a mineral name (Quartz, Garnet, Topaz, Ruby, Sapphire, Emerald, Diamond). The HUD shows the day total, the last milestone reached and the next one with "to go". Day details and tile tooltips show the same ladder. No extra points. Locked tiles show a three-letter day-colour token instead of a gift glyph; each of the 25 days has its own colour name.
+1 / 5 / 10 / 15 / 30 / 50 / 100 / 200 / 300 / 500 CP, each paired with a mineral name (Quartz, Garnet, Topaz, Ruby, Sapphire, Emerald, Diamond, Onyx, Amethyst, Meteorite). The HUD shows the day total, the last milestone reached and the next one with "to go". Day details and tile tooltips show the same ladder. No extra points. Locked tiles show a three-letter day-colour token instead of a gift glyph; each of the 25 days has its own colour name.
 
 ### 🎖️ Badges
 
@@ -85,9 +85,9 @@ Thresholds: 10 and 24 completed days; `FINALIST` requires all 25.
 
 ## ✨ Features
 
-- 🖥️ **Dashboard**: compact tab bar, 5×5 calendar, day details, leaderboard, live feed, per-day bounty board, HUD and banner. The window is movable and manually resizable; the grid and tables follow the content region. State is shown by tile icon, caption and border (no corner badges).
+- 🖥️ **Dashboard**: compact tab bar, 5×5 calendar, day details, leaderboard, live feed, per-day bounty board, optional in-race HUD and banners. The window is movable and manually resizable; the grid and tables follow the content region. State is shown by tile icon, caption and border (no corner badges).
 - 💬 **Discord feed**: the worker mirrors bounty takeovers and first clears to a channel webhook, so `#goalmas-leaderboard` updates by itself.
-- 🌗 **Two colour themes** sharing one layout (see [Themes](#-themes)).
+- 🌗 **Three colour themes** sharing one layout (see [Themes](#-themes)).
 
 ---
 

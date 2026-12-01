@@ -66,6 +66,11 @@ string DebugStateLine() {
            " mapType=" + CurrentMapType() +
            " detected=" + tostring(DetectGoalHuntDay()) +
            " server=" + CurrentServerName() +
+           " serverLogin=" + CurrentServerLogin() +
+           " serverHost=" + CurrentServerHost() +
+           " serverOnline=" + tostring(CurrentServerOnline()) +
+           " clientIsServer=" + tostring(ClientIsServer()) +
+           " localServer=" + tostring(IsLocalServer()) +
            " eventServer=" + tostring(OnEventServer()) +
            " title=" + TitleIdBase(CurrentTitleId()) +
            " titleRaw=" + CurrentTitleId();
@@ -213,6 +218,10 @@ void RenderDebugWindow() {
     DebugKV("login", LocalLogin());
     DebugKV("name", LocalName());
     DebugKV("server", CurrentServerName());
+    DebugKV("server host", CurrentServerHost() + " | login " + CurrentServerLogin() +
+            " | online " + tostring(CurrentServerOnline()) +
+            " | client server " + tostring(ClientIsServer()) +
+            " | local " + tostring(IsLocalServer()));
     DebugKV("map name", CurrentMapName());
     DebugKV("map type", CurrentMapType());
     DebugKV("map UID", GetCurrentMapUid());

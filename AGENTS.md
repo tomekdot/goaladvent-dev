@@ -121,7 +121,7 @@ editing code. The broader workspace rules also apply:
   local server. The dashboard carries the same numbers.
 - Reward feedback is a plain `ShowBanner()` toast. There is no gift-opening
   overlay: the earlier animation did not add information. A completed tile
-  shows `DONE | emerald/silver/gold` in its caption and the matching border;
+  shows `DONE | bronze/silver/gold` in its caption and the matching border;
   no corner badges.
 - Discord mirror: worker secret `DISCORD_WEBHOOK_URL` posts an embed for every
   bounty takeover (holder change) and first day completion. Repeated +0 submits
@@ -228,10 +228,17 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
   in `GoalHunt.as` makes `TrackGoalHunt()` skip checkpoint crediting there,
   because such a server can be restarted without limit. Only a real server can
   score; the resolved day is kept so rejoining a real server on the same map
-  works without another map change.
+  works without another map change. Detection is not just the name: an MP4
+  local server reports `ServerName` = the host login and `ServerHost` =
+  `#SRV#`, so `ClientIsServer()` (`app.Network.IsServer`) is the reliable
+  signal. `CurrentServerHost()`, `CurrentServerOnline()` and `ClientIsServer()`
+  are printed in the debug line for live verification.
+- Feed events are a log, never a toast: `Sync.as` updates `g_lastTopEvent` for
+  the debug panel but never calls `ShowBanner()`. The only banners left are the
+  player's own completed-day and bounty feedback.
 - `DAY_COUNT = 25`, `GOAL_CP = 10`; days 1-24 score 100, finale 300, bounty 150.
-  Checkpoint counting continues past the goal up to `MAX_CP` (tiers at 15 and
-  30). The count is a **monotonic per-round counter**, not a raw buffer read:
+  Checkpoint counting continues past the goal up to `MAX_CP` (tiers at 10, 15
+  and 30). The count is a **monotonic per-round counter**, not a raw buffer read:
   `RaceStartTime` identifies the round (a fresh `Running` transition is the
   fallback), and inside a round `g_runCp` only grows. Buffer growth credits the
   difference; when an arena respawn truncates `CurRace.Checkpoints` but the
@@ -271,8 +278,9 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
   when `bucketDate` changes. The scoring formula is unchanged - cumulative CP
   is simply the input where a single-run CP used to be.
 - Cosmetic milestone ladder in `Config.as`: `MILESTONE_5_CP`, `MILESTONE_10_CP`,
-  `MILESTONE_15_CP`, `MILESTONE_30_CP`, `MILESTONE_50_CP`, `MILESTONE_100_CP`
-  (5 / 10 / 15 / 30 / 50 / 100), collected in `g_cpMilestones`. `Calendar.as`
+  `MILESTONE_15_CP`, `MILESTONE_30_CP`, `MILESTONE_50_CP`, `MILESTONE_100_CP`,
+  `MILESTONE_200_CP`, `MILESTONE_300_CP`, `MILESTONE_500_CP`
+  (5 / 10 / 15 / 30 / 50 / 100 / 200 / 300 / 500), collected in `g_cpMilestones`. `Calendar.as`
   derives `LastMilestone`, `NextMilestone`, `MilestoneProgress`, `MilestoneText`
   and `MilestoneSummary` from that one list. The HUD shows current CP, last
   reached milestone, next milestone with "to go" and a slim progress bar; day
@@ -304,11 +312,13 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
   mirrors the id for the Bounties tab "you" marker and falls back to the name
   when the id is empty.
 - The server caps `name` at `MAX_NAME_LEN = 60`, validates `accountId` as a
-  non-empty string, `day` 1..25 and `cpCount` 1..`MAX_CP` (250).
-- Run tiers are cosmetic: `SilverTierCp()` / `GoldTierCp()` in `Config.as` read
-  positions 3 and 4 of `g_cpMilestones` (15 / 30 by default) and colour the tile
-  border/dot, the day details, tooltip and HUD. Points stay 100 / 300 / 150.
-  `ClampCp()` in `Calendar.as` keeps every display inside 0..`MAX_CP` (250),
+  non-empty string, `day` 1..25 and `cpCount` 1..`MAX_CP` (500).
+- Run tiers are cosmetic: `GOAL_CP`, `SilverTierCp()` and `GoldTierCp()` in
+  `Config.as` define 10 / 15 / 30 CP (the last two read positions 3 and 4 of
+  `g_cpMilestones`) and colour the tile border/dot, the day details, tooltip
+  and HUD. Tier 1 is bronze, tier 2 silver, tier 3 gold. Points stay
+  100 / 300 / 150.
+  `ClampCp()` in `Calendar.as` keeps every display inside 0..`MAX_CP` (500),
   the same limit the worker accepts.
 - Bounty record: higher CP wins, equal CP goes to the lower `timeMs`. The D1
   `bounty_bonus(day, account_id)` primary key grants the +150 only once per

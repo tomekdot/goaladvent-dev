@@ -75,14 +75,45 @@ string CurrentServerLogin() {
 }
 
 // A server hosted on this PC can be restarted without limit, so every run
-// there is self-reported. Loopback servers expose logins such as
-// "127.0.0.1:5000" or "localhost:2350" in the server info.
+// there is self-reported. The display name often carries no hint (a local
+// server is named after its host), so also read the reported host address and
+// whether this client is itself the server.
+string CurrentServerHost() {
+    auto app = cast<CGameManiaPlanet>(GetApp());
+    if (app is null || app.CurrentPlayground is null) return "";
+    auto pgInterface = app.CurrentPlayground.Interface;
+    if (pgInterface is null || pgInterface.ServerInfo is null) return "";
+    return pgInterface.ServerInfo.ServerHostName;
+}
+
+bool CurrentServerOnline() {
+    auto app = cast<CGameManiaPlanet>(GetApp());
+    if (app is null || app.CurrentPlayground is null) return false;
+    auto pgInterface = app.CurrentPlayground.Interface;
+    if (pgInterface is null || pgInterface.ServerInfo is null) return false;
+    return pgInterface.ServerInfo.IsOnline;
+}
+
+bool ClientIsServer() {
+    auto app = cast<CGameManiaPlanet>(GetApp());
+    if (app is null || app.Network is null) return false;
+    return app.Network.IsServer;
+}
+
+bool IsLocalHostText(const string &in raw) {
+    string s = raw.ToLower();
+    if (s.Contains("localhost")) return true;
+    if (s.Contains("127.0.0.1")) return true;
+    if (s.Contains("0.0.0.0")) return true;
+    if (s.Contains("::1")) return true;
+    return false;
+}
+
 bool IsLocalServer() {
-    string srv = (CurrentServerName() + " " + CurrentServerLogin()).ToLower();
-    if (srv.Contains("localhost")) return true;
-    if (srv.Contains("127.0.0.1")) return true;
-    if (srv.Contains("0.0.0.0")) return true;
-    if (srv.Contains("[::1]")) return true;
+    if (IsLocalHostText(CurrentServerName())) return true;
+    if (IsLocalHostText(CurrentServerLogin())) return true;
+    if (IsLocalHostText(CurrentServerHost())) return true;
+    if (ClientIsServer()) return true;
     return false;
 }
 

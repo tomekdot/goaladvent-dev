@@ -202,7 +202,7 @@ vec4 IceBlue()   { return g_palette.iceBlue; }
 vec4 CpTierColour(int tier) {
     if (tier >= 3) return Gold();
     if (tier == 2) return Silver();
-    if (tier == 1) return Emerald();
+    if (tier == 1) return Bronze();
     return TextMuted();
 }
 
@@ -696,7 +696,8 @@ void RenderDayDetails() {
                    Text::StripFormatCodes(g_bountyHolder[day - 1]), Gold());
         DetailLine("GOAL", "Catch " + tostring(GOAL_CP) + " CP in one run | best " +
                    tostring(best) + " CP", TextMain());
-        DetailLine("RUN TIER", CpTierLabel(tier) + " | silver " + tostring(SilverTierCp()) +
+        DetailLine("RUN TIER", CpTierLabel(tier) + " | bronze " + tostring(GOAL_CP) +
+                   " CP | silver " + tostring(SilverTierCp()) +
                    " CP | gold " + tostring(GoldTierCp()) + " CP", CpTierColour(tier));
         DetailLine("MILESTONE", MilestoneLabel(shownMilestone) + " | " + MilestoneText(best),
                    MilestoneColour(shownMilestone));
