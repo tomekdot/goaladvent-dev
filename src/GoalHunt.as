@@ -792,7 +792,13 @@ void Coroutine_SubmitCp() {
     payload["day"] = day;
     payload["mapUid"] = mapUid;
     payload["cpCount"] = cp;
-    payload["timeMs"] = 0;
+    int runMs = 0;
+    if (g_raceStartStamp > 0) {
+        int64 elapsed = Time::Stamp - g_raceStartStamp;
+        if (elapsed < 0) elapsed = 0;
+        runMs = int(elapsed) * 1000;
+    }
+    payload["timeMs"] = runMs;
     payload["colourIndex"] = day;
 
     Net::HttpRequest@ req = Net::HttpPost(ApiUrl() + "/submit", Json::Write(payload), "application/json");

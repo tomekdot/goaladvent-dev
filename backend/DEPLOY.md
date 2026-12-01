@@ -71,12 +71,20 @@ wrangler secret put ADMIN_TOKEN
 Then open `/admin?token=<your-token>` on the worker URL. Without the token
 the page returns 404. The token is never stored in the repository.
 
-## 7. Point the plugin at the worker
+## 8. WAF rate limit (recommended)
 
-In game: Openplanet -> Settings -> Plugins -> GoalAdvent
+The worker has a per-account cooldown, but an attacker can rotate `accountId`
+values and spam `/submit` from one IP. Add a free Cloudflare WAF rule to cap
+requests per IP:
 
-- `Worker URL` = the URL from step 4 (no trailing slash)
-- `Sync mode` = `2`
+Cloudflare dashboard -> Security -> WAF -> Rate limiting rules -> Create rule:
+
+- Match: `http.request.uri.path eq "/submit"` (and optionally `/state`)
+- Threshold: e.g. 30 requests per 10 seconds per IP
+- Action: Block (or Managed Challenge) for 60 seconds
+
+This protects the 100 000 free writes/day limit and does not affect normal play
+(the plugin submits at most once per debounce tick and once on race finish).
 
 Then reload the plugin. The first `/state` call confirms the connection.
 

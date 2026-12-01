@@ -1298,8 +1298,8 @@ void RenderWorkspace() {
         float needSum = 0.0f;
         for (int k = 0; k < int(tabNames.Length); k++) needSum += TabButtonWidth(tabNames[k]);
         float rowAvail = UI::GetContentRegionAvail().x - syncW - TabSyncGap()
-                         - 3.0f * TabGap() - 1.0f;
-        float extra = Math::Max(0.0f, (rowAvail - needSum) / float(tabNames.Length));
+                         - 3.0f * TabGap() - 8.0f * UiK();
+        float extra = Math::Max(0.0f, Math::Floor((rowAvail - needSum) / float(tabNames.Length)));
 
         for (int i = 0; i < int(tabNames.Length); i++) {
             if (i > 0) UI::SameLine(0, TabGap());

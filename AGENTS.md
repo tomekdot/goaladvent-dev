@@ -336,6 +336,12 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
   when the id is empty.
 - The server caps `name` at `MAX_NAME_LEN = 60`, validates `accountId` as a
   non-empty string, `day` 1..25 and `cpCount` 1..`MAX_CP` (500).
+- `/submit` also enforces a realism floor: the client sends the run's wall-clock
+  duration as `timeMs` (from `g_raceStartStamp`), and the worker rejects the
+  submit when `cpCount > floor(timeMs / MIN_MS_PER_CP)` (MIN_MS_PER_CP = 1000,
+  i.e. at most one CP per second). A `timeMs` of 0 (joined mid-round, unknown
+  duration) skips the check. This blocks the most common forged-submit pattern
+  without changing the architecture.
 - Run tiers are cosmetic: `GOAL_CP`, `SilverTierCp()` and `GoldTierCp()` in
   `Config.as` define 10 / 15 / 30 CP (the last two read positions 3 and 4 of
   `g_cpMilestones`) and colour the tile border/dot, the day details, tooltip

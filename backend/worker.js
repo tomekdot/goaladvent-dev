@@ -59,6 +59,7 @@ const DAY_ROLLOVER_HOUR_UTC = 2;
 // is an atomic conditional upsert on meta, so racing requests cannot both pass.
 const SUBMIT_COOLDOWN_MS = 1000;
 const MAX_NAME_LEN = 60;   // display only - identity always comes from accountId
+const MIN_MS_PER_CP = 1000; // realism floor: at most one CP per second of run time
 const BOT_HOLDER_ID = "grinchbot";   // pseudo-account for the starting record
 
 // Older D1 databases had only (day, ms, holder). Add cp idempotently at runtime.
@@ -479,6 +480,16 @@ ${rows(events, ["created_at", "msg"])}</table></body></html>`;
           !Number.isInteger(day) || day < 1 || day > DAY_COUNT ||
           !Number.isInteger(submittedCp) || submittedCp <= 0 || submittedCp > MAX_CP) {
         return new Response("Bad Request", { status: 400 });
+      }
+
+      // Realism gate: a run cannot produce more CP than time allows. The client
+      // sends the wall-clock duration of the run; 0 (unknown / joined mid-round)
+      // skips the check. MIN_MS_PER_CP is a generous floor (one CP per second).
+      if (timeMs > 0) {
+        const maxCp = Math.floor(timeMs / MIN_MS_PER_CP);
+        if (maxCp < 1 || submittedCp > maxCp) {
+          return Response.json({ ok: false, error: "unrealistic" }, { status: 400 });
+        }
       }
 
       // The server clock decides which days exist. Changing the PC clock may

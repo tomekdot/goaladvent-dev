@@ -114,6 +114,10 @@ check('plugin handles HTTP 403', has(hunt, 'code == 403') && has(hunt, 'check th
 check('worker tie-break by timeMs', has(worker, 'excluded.ms < bounties.ms'));
 check('bounty bonus is unique per day', /PRIMARY KEY \(day, account_id\)/.test(worker) && /PRIMARY KEY \(day, account_id\)/.test(schema));
 check('worker accepts CP above 30', has(worker, 'const MAX_CP = 500') && !/cpCount\s*>\s*(15|30)/.test(worker));
+check('worker enforces a realism floor', has(worker, 'const MIN_MS_PER_CP') &&
+  /if \(timeMs > 0\) \{/.test(worker) && /"unrealistic"/.test(worker));
+check('client sends the real run duration', /payload\["timeMs"\] = runMs/.test(hunt) &&
+  /g_raceStartStamp/.test(hunt));
 check('GoalHuntArena bypasses server gate', /bool arenaMap = IsGoalHuntMapType\(mapType\)/.test(hunt) && /if \(!arenaMap && !OnEventServer\(\)\) return 0;/.test(hunt));
 check('arena map falls back to selected day', /return g_selectedDay;/.test(hunt));
 check('titlepack strips author suffix', /int at = id\.IndexOf\("@"\)/.test(hunt) && /current\.StartsWith\(allowed\)/.test(hunt));
@@ -412,7 +416,7 @@ check('no dark emerald DONE surface', !/em\.x \* 0\.14f/.test(uias));
 check('window fits the display', /Math::Min\(byH, byW\)/.test(uias) &&
   /SetNextWindowSizeConstraints\(int\(minW\), int\(minH\), int\(maxW\), int\(maxH\)\)/.test(uias) &&
   /float maxW = sw > 0/.test(uias));
-check('tab row fills the width', /float extra = Math::Max\(0\.0f, \(rowAvail - needSum\)/.test(uias) &&
+check('tab row fills the width', /float extra = Math::Max\(0\.0f, Math::Floor\(\(rowAvail - needSum\)/.test(uias) &&
   /TabButtonWidth\(tabNames\[i\]\) \+ extra/.test(uias));
 check('every list table scrolls', (uias.match(/TableFlags::ScrollY/g) || []).length >= 3 &&
   /"##goaladventBoardTable", 4, flags, vec2\(0, -38\.0f \* UiK\(\)\)/.test(uias) &&
@@ -565,7 +569,7 @@ async function workerGuardChecks() {
   const strictEnv = { DB: env.DB };
   const submit = (accountId, name, cpCount, day, useEnv) => {
     clock += 2000;
-    return call('/submit', { accountId, name, day: day || 15, cpCount, mapUid: 'P_QA', timeMs: 1000 }, useEnv);
+    return call('/submit', { accountId, name, day: day || 15, cpCount, mapUid: 'P_QA', timeMs: cpCount * 2000 }, useEnv);
   };
   const dayState = async (accountId, day) => {
     const state = await call('/state?accountId=' + encodeURIComponent(accountId));
@@ -578,7 +582,7 @@ async function workerGuardChecks() {
     check('functional submit accepted', first.status === 200, 'HTTP ' + first.status);
 
     const spam = await call('/submit', {
-      accountId: 'qa-a', name: 'Alice', day: 15, cpCount: 250, mapUid: 'P_QA', timeMs: 1000
+      accountId: 'qa-a', name: 'Alice', day: 15, cpCount: 250, mapUid: 'P_QA', timeMs: 500000
     });
     check('functional spam submit is 429', spam.status === 429 && spam.json && spam.json.error === 'rate-limited',
       'HTTP ' + spam.status);
@@ -696,7 +700,7 @@ async function workerGuardChecks() {
     setClock(Date.UTC(2026, 10, 27));
     const offSeason = await api.fetch(
       { method: 'POST', url: 'https://qa.local/submit', json: async () => ({
-        accountId: 'qa-i', name: 'Ivy', day: 5, cpCount: 10, mapUid: 'P_QA', timeMs: 1000
+        accountId: 'qa-i', name: 'Ivy', day: 5, cpCount: 10, mapUid: 'P_QA', timeMs: 20000
       }) },
       { DB: env.DB }
     );
