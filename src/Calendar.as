@@ -532,6 +532,16 @@ void LoadProgress() {
     ApplyQaPreview();
 }
 
+// Turning QA preview off must drop the mock arrays. SaveProgress() is blocked
+// while the preview is on, so the file on disk still holds the real data and a
+// reload restores it without losing progress.
+void SyncQaPreviewMode() {
+    if (S_QaPreview == g_lastQaPreview) return;
+    bool leaving = g_lastQaPreview > 0 && S_QaPreview <= 0;
+    g_lastQaPreview = S_QaPreview;
+    if (leaving) LoadProgress();
+}
+
 void SaveProgress() {
     if (S_QaPreview > 0) return;   // never write mock data over a real save
     if (IO::FileExists(QA_CLEAN_MARKER)) return;   // reset in progress

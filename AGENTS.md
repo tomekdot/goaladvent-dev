@@ -105,7 +105,11 @@ editing code. The broader workspace rules also apply:
   while it is on, `SaveProgress()`, `TrackGoalHunt()` and the submit path are
   disabled so the real save and D1 are untouched. Openplanet caches newly
   added settings until a full restart - to test a variant before that, change
-  the default in `Config.as` and reload. Restore it to 0 afterwards.
+  the default in `Config.as` and reload. Setting the mode back to 0 does not
+  need a reload: `SyncQaPreviewMode()` in `Update()` notices the transition and
+  calls `LoadProgress()` so the mock arrays are dropped and the real save is
+  read again. Only do it before the next run - once the preview is off, a
+  save is allowed again.
   To force a clean local slate, create `.qa-clean-slate` in the plugin folder
   and reload: `LoadProgress()` deletes it, sets `S_QaPreview = 0`, resets the
   arrays and writes a fresh save; `SaveProgress()` skips writes while the

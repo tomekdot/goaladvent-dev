@@ -118,6 +118,7 @@ void AutoSyncLoop() {
 
 void Update(float dt) {
     if (g_bannerTimer > 0.0f) g_bannerTimer -= dt / 1000.0f;
+    SyncQaPreviewMode();
     TrackGoalHunt(dt);
 }
 

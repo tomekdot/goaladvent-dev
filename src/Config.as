@@ -36,7 +36,7 @@ enum EUiScale {
 }
 
 [Setting category="Appearance" name="UI Size" description="How big the dashboard should be. Pick a preset for your screen, or Custom to set an exact window size."]
-EUiScale S_UIScale = EUiScale::Large;
+EUiScale S_UIScale = EUiScale::Small;
 
 [Setting category="Appearance" name="Custom Width" description="Dashboard width in pixels. Used only when UI Size = Custom." if="S_UIScale Custom"]
 int S_CustomWidth = 920;
@@ -100,7 +100,7 @@ int S_MapDayOverride = 0;
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "0.8.17-dev";
+const string PLUGIN_VERSION = "0.8.18-dev";
 
 // ---------------------------------------------------------------------------
 // Tuning
@@ -314,6 +314,9 @@ array<string> g_liveFeed;
 string g_bannerText = "";
 float g_bannerTimer = 0.0f;
 string g_lastTopEvent = "";
+// Last seen QA preview mode. Leaving the preview reloads the real save instead
+// of keeping the mock arrays that S_QaPreview filled in memory.
+int g_lastQaPreview = -1;
 
 // ---------------------------------------------------------------------------
 // Sync state
