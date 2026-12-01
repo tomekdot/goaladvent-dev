@@ -685,7 +685,9 @@ void RenderDayDetails() {
     DetailLine("MINERAL", MilestoneMineralFor(shownMilestone) + " | " +
                MilestoneColourName(shownMilestone), MilestoneColour(shownMilestone));
     if (IsOffDay(day)) {
-        DetailLine("PURSUIT BONUS", "20:00 CET (19:00 UTC)", Purple());
+        DetailLine("PURSUIT BONUS", PursuitBonusOpen()
+            ? "Open now | closes 03:00 CET (02:00 UTC)"
+            : "20:00-03:00 CET (19:00-02:00 UTC)", Purple());
         DetailLine("SNOWFLAKE", SnowflakeRevealed(day)
             ? DayColourName(day) + " | rest night" : "Not revealed", DayColour(day));
         DetailLine("STREAK", "Protected | no race tonight", Emerald());
@@ -1067,7 +1069,6 @@ void RenderLeaderboardTab() {
 }
 
 void RenderFeedTab() {
-    DrawSectionHeader("LIVE FEED", tostring(int(g_liveFeed.Length)) + " events");
     if (g_liveFeed.Length == 0) {
         UI::TextDisabled("Nothing here yet | complete a day or take a bounty.");
         UI::BeginDisabled(g_syncing);
@@ -1407,6 +1408,9 @@ string MapCpStatus() {
 }
 
 void RenderGoalHuntHud() {
+    if (!S_ShowHud) return;
+    // A local server never scores, so the in-race panel has nothing to report.
+    if (IsLocalServer()) return;
     ApplyUiScale();
     int day = g_activeDay;
     // Outside the live event the server keeps the scoring day at 0. Still show

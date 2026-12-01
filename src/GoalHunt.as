@@ -74,6 +74,18 @@ string CurrentServerLogin() {
     return pgInterface.ServerInfo.ServerLogin;
 }
 
+// A server hosted on this PC can be restarted without limit, so every run
+// there is self-reported. Loopback servers expose logins such as
+// "127.0.0.1:5000" or "localhost:2350" in the server info.
+bool IsLocalServer() {
+    string srv = (CurrentServerName() + " " + CurrentServerLogin()).ToLower();
+    if (srv.Contains("localhost")) return true;
+    if (srv.Contains("127.0.0.1")) return true;
+    if (srv.Contains("0.0.0.0")) return true;
+    if (srv.Contains("[::1]")) return true;
+    return false;
+}
+
 // Keywords used for the community badges (Pursuit / MP-Galaxy servers).
 void CheckCommunityBadges() {
     string srv = (CurrentServerName() + " " + CurrentServerLogin()).ToLower();
@@ -580,10 +592,7 @@ void TrackGoalHunt(float dt) {
             " | GH:" + (histGoal ? "Y" : "N") + " | srv:" + (OnEventServer() ? "Y" : "N"));
         if (g_mapHistory.Length > 12) g_mapHistory.RemoveAt(0);
         CheckCommunityBadges();
-        if (g_activeDay > 0) {
-            g_selectedDay = g_activeDay;
-            ShowBanner("Day " + tostring(g_activeDay) + " Goal Hunt detected | hunt checkpoints");
-        }
+        if (g_activeDay > 0) g_selectedDay = g_activeDay;
         if (S_Debug) {
             print("[goaladvent][DBG] Map '" + CurrentMapName() + "' -> day " +
                   tostring(g_activeDay) + " (event server: " + tostring(OnEventServer()) + ")");
@@ -591,6 +600,15 @@ void TrackGoalHunt(float dt) {
     }
 
     if (g_activeDay <= 0) return;
+
+    // Checkpoints on a local server are self-reported and repeatable, so they
+    // never count. The resolved day is kept: joining a real server with the
+    // same map must score without waiting for another map change.
+    if (IsLocalServer()) {
+        g_submitPending = false;
+        g_submitTimer = 0.0f;
+        return;
+    }
 
     CurrentCpCount();
     int raceState = g_curRaceState;

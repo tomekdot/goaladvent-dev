@@ -82,6 +82,9 @@ bool S_ShowSnowflakeToken = true;
 [Setting category="Appearance" name="Show day details" description="Show the day details strip next to the calendar. Off = full-width calendar only."]
 bool S_ShowDayDetails = false;
 
+[Setting category="Appearance" name="In-race HUD" description="Show the compact Goal Hunt panel while driving. Off by default; the dashboard carries the same numbers."]
+bool S_ShowHud = false;
+
 [Setting category="Appearance" name="Traditional tiles" description="Colour each calendar tile surface by its state: gold premiere/finale, emerald completed, crimson action, purple rest, gray locked. Off = uniform frosted glass."]
 bool S_TraditionalTiles = false;
 
@@ -97,7 +100,7 @@ int S_MapDayOverride = 0;
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "0.8.15-dev";
+const string PLUGIN_VERSION = "0.8.16-dev";
 
 // ---------------------------------------------------------------------------
 // Tuning
@@ -108,6 +111,11 @@ const int GOAL_CP = 10;            // checkpoints needed to complete a day
 const int BASE_POINTS = 100;       // days 1..24
 const int FINALE_POINTS = 300;     // day 25
 const int BOUNTY_POINTS = 150;
+
+// Pursuit bonus nights run 19:00-02:00 UTC, the seven hours before the 02:00
+// UTC bucket rollover. The window is a schedule label, never a scoring rule.
+const int PURSUIT_BONUS_START_HOUR_UTC = 19;
+const int PURSUIT_BONUS_END_HOUR_UTC = 2;
 const int DEFAULT_BOUNTY_CP = 15;  // starting MoonBot record
 // Must match BOT_HOLDER_ID in backend/worker.js. Identity, not the display
 // nickname, decides who owns a bounty record.

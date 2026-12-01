@@ -64,6 +64,15 @@ Time::Info Today() {
     return Time::ParseUTC();
 }
 
+// Pursuit bonus nights run 19:00-02:00 UTC: five hours before midnight plus
+// the two hours before the 02:00 UTC bucket rollover. This is a schedule
+// label only; a run still counts or not according to the server bucket.
+bool PursuitBonusOpen() {
+    Time::Info now = Today();
+    return now.Hour >= PURSUIT_BONUS_START_HOUR_UTC ||
+           now.Hour < PURSUIT_BONUS_END_HOUR_UTC;
+}
+
 // A fresh /state response is the authority for the event calendar. Offline or
 // after a long outage, the local UTC clock is the only clock available.
 bool ServerClockFresh() {

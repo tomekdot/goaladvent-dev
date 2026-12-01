@@ -92,8 +92,10 @@ Openplanet compiles `src/*.as` recursively; no explicit manifest lists them.
 - 25 days: 1-24 regular, 25 = grand finale.
 - `g_offDays = { 1, 8, 15, 22 }` in `Calendar.as`; must match
   `TUESDAY_OFF_DAYS` in `backend/worker.js`. Those are Pursuit bonus nights in
-  the calendar UI. The worker now accepts submissions on every day, because a
-  Goal Hunt map can be played on any of them.
+  the calendar UI, **19:00-02:00 UTC** (20:00-03:00 CET) - the seven hours
+  before the 02:00 UTC rollover. The window is a schedule label only: the
+  worker accepts submissions on every day, because a Goal Hunt map can be
+  played on any of them.
 - Day 25 is the finale. The event is strictly 1-25 December and days are
   buckets that roll at **02:00 UTC**: 01:59 UTC on 2 December still belongs to
   day 1, 02:00 UTC starts day 2, and the final bucket closes at 02:00 UTC on
@@ -192,6 +194,11 @@ Modes (`S_SyncMode`):
 
 `DEFAULT_API_URL` is non-empty, so `Main()` promotes mode 0 to 2 on load.
 The stored `[Setting]` default remains `0`; the effective mode is `2`.
+
+Only the official worker may publish: `IsOfficialApiUrl()` downgrades any other
+URL, and `IsLocalServer()` refuses to credit CP on a `localhost` / loopback
+server. Those servers can be restarted without limit, so their runs are
+self-reported; only a real server can score.
 
 **Coroutine rule:** any function containing `yield()` or `sleep()` must run in
 a coroutine. `SyncState()` and `Coroutine_SubmitCp()` yield on HTTP, so UI
@@ -315,6 +322,7 @@ clipboard, Log state to Openplanet.log, Run sync now, Clear errors.
 | Show moon phase percent | on | Illumination on tiles |
 | Show in-game tips | on | Hint in calendar tab |
 | Show notifications | on | Event banners |
+| In-race HUD | off | Compact Goal Hunt panel while driving |
 | Opening animation | on | Gift card on day completion / bounty |
 | Auto sync | on | Refresh every 20 s |
 | Sync mode | 0 stored / 2 effective | Offline / folder / worker |

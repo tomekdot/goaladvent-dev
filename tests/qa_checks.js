@@ -348,7 +348,7 @@ check('window minimum covers tabs and grid', /TabRowWidth\(\)/.test(uias) &&
   /GridMinWidth\(\)/.test(uias) && has(uias, 'SetNextWindowSizeConstraints'));
 check('calendar counter shown', /OPENED \| " \+/.test(uias));
 check('feed uses leaderboard visual language', /bool FeedEventIsMine\(/.test(uias) &&
-  /vec4 FeedEventColour\(/.test(uias) && /" events"\)/.test(uias) &&
+  /vec4 FeedEventColour\(/.test(uias) && /TableFlags::RowBg/.test(uias) &&
   /Tone\(Navy\(\)\)/.test(uias));
 check('gift animation removed', !/StartOpenAnimation|RenderOpenAnimation|S_OpenAnimation|g_openAnim/.test(allSrc) &&
   !/StartOpenAnimation|RenderOpenAnimation/.test(src['Main.as']));
@@ -368,6 +368,18 @@ check('server locks day colour on first 15 CP', /CREATE TABLE IF NOT EXISTS day_
 check('no moon indicators in UI', !/Icons::MoonO|MoonPhaseName|MoonIlluminationPct|"MOON"/.test(uias));
 check('HUD survives off-season test mode', /if \(S_TestMode\) day = g_selectedDay;/.test(uias) &&
   /int detected = DetectGoalHuntDay\(\)/.test(uias));
+check('in-race HUD is opt-in and off by default',
+  /bool S_ShowHud = false;/.test(cfg) &&
+  /void RenderGoalHuntHud\(\) \{\s*if \(!S_ShowHud\) return;/.test(uias));
+check('local servers never score',
+  /bool IsLocalServer\(\)/.test(hunt) &&
+  /srv\.Contains\("127\.0\.0\.1"\)/.test(hunt) &&
+  /if \(IsLocalServer\(\)\) \{/.test(hunt) &&
+  /g_submitPending = false;/.test(hunt));
+check('Pursuit bonus window is 19:00-02:00 UTC',
+  /PURSUIT_BONUS_START_HOUR_UTC = 19/.test(cfg) &&
+  /PURSUIT_BONUS_END_HOUR_UTC = 2/.test(cfg) &&
+  /bool PursuitBonusOpen\(\)/.test(cal) && /PursuitBonusOpen\(\)/.test(uias));
 check('scoring day uses bucket with past-map fallback',
   /int ResolveScoringDay\(\)/.test(hunt) &&
   /day > bucket\) return bucket/.test(hunt) &&

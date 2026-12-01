@@ -25,12 +25,14 @@ The dashboard opens automatically on start. Turn off `Show dashboard on start` i
 
 The worker URL is baked in, so the plugin switches to online mode on its own. Players configure nothing. Set `Sync mode` to `0` to force offline.
 
+Only a real server can score: runs played on a local (`localhost`) server are never counted or submitted, because that server can be restarted without limit.
+
 ---
 
 ## 🗓️ How it works
 
 - **24 event days + a grand finale** on day 25.
-- **Tuesdays (1, 8, 15, 22)** are Pursuit bonus nights on ManiaPlanet: no Goal Hunt race, and no lost streak.
+- **Tuesdays (1, 8, 15, 22)** are Pursuit bonus nights on ManiaPlanet, **19:00–02:00 UTC** (20:00–03:00 CET): no Goal Hunt race, and no lost streak.
 - **Strict 1–25 December, UTC.** Days roll over at **02:00 UTC**, so a run at 01:59 UTC still belongs to the previous day. No future day is accepted, and the event closes at 02:00 UTC on 26 December. There is no January catch-up window.
 - Past days stay playable while the event runs. The worker's day bucket is mirrored into `/state`, so tiles unlock on **server time**; changing your local clock cannot cheat.
 - **Checkpoints accumulate across the whole event day**, not just one race. Later laps keep counting until the match ends.
@@ -116,6 +118,7 @@ All options live in Openplanet's plugin settings (there is no separate in-plugin
 | `Glass Opacity` | 0.45 | Window tint strength (Galaxy only) |
 | `Show snowflake colour token` | on | Show the three-letter day colour in the tile tooltip |
 | `Show day details` | off | Side panel with details instead of the full-width grid |
+| `In-race HUD` | off | Compact Goal Hunt panel while driving |
 | `Show in-game tips` | on | Short hint in the calendar tab |
 | `Show notifications` | on | Banners for completed days and bounties |
 | `Auto sync` | on | Refresh results every 20 seconds |

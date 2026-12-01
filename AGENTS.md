@@ -116,6 +116,9 @@ editing code. The broader workspace rules also apply:
   before tagging a release.
 - `S_ShowOnStart` defaults to `true` - the dashboard opens by itself. There is
   deliberately no startup banner; banners are only for in-game Goal Hunt events.
+- The in-race HUD (`RenderGoalHuntHud()`) is opt-in: `S_ShowHud` defaults to
+  `false`, and the function returns before `UI::Begin()` when it is off or on a
+  local server. The dashboard carries the same numbers.
 - Reward feedback is a plain `ShowBanner()` toast. There is no gift-opening
   overlay: the earlier animation did not add information. A completed tile
   shows `DONE | emerald/silver/gold` in its caption and the matching border;
@@ -218,7 +221,14 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
 
 - `g_offDays = { 1, 8, 15, 22 }` in `Calendar.as` **must** match
   `TUESDAY_OFF_DAYS` in `backend/worker.js`. Rest-day titles and hints are indexed
-  by those exact day numbers - never shift them by hand.
+  by those exact day numbers - never shift them by hand. The Pursuit bonus
+  window is 19:00-02:00 UTC (`PURSUIT_BONUS_*_HOUR_UTC`), shown by
+  `PursuitBonusOpen()`; it is a schedule label only and never changes scoring.
+- Runs played on a `localhost` / loopback server never count: `IsLocalServer()`
+  in `GoalHunt.as` makes `TrackGoalHunt()` skip checkpoint crediting there,
+  because such a server can be restarted without limit. Only a real server can
+  score; the resolved day is kept so rejoining a real server on the same map
+  works without another map change.
 - `DAY_COUNT = 25`, `GOAL_CP = 10`; days 1-24 score 100, finale 300, bounty 150.
   Checkpoint counting continues past the goal up to `MAX_CP` (tiers at 15 and
   30). The count is a **monotonic per-round counter**, not a raw buffer read:
