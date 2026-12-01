@@ -91,14 +91,15 @@ Thresholds: 10 and 24 completed days; `FINALIST` requires all 25.
 
 ## 🎨 Themes
 
-Both themes use **the same layout**. Only colours, transparency and corner radius change. Switching is instant and saved in Openplanet settings (`Settings → Plugins → GoalAdvent 2026`).
+Three themes share **the same layout**. Only colours, transparency and corner radius change. Switch with the `UI Theme` dropdown (`Settings → Plugins → GoalAdvent 2026`); Galaxy is the default and keeps the original grey tiles.
 
 | Theme | Look |
 |---|---|
-| 🪟 **Transparent Glass** (default) | Neutral black smoke over the game, white frosted cards, 0 px corners, white alpha borders. Enabled by the `Galaxy theme` switch |
-| 🖤 **Obsidian Minimal** | Matte carbon, 4–6 px rounding. Turn the `Galaxy theme` switch off and pick `GoalAdvent` as the UI Theme |
+| 🌌 **Galaxy** (default) | Transparent glass over the game, neutral grey tiles, adjustable `Glass Opacity` (Galaxy only) |
+| 🖤 **GoalAdvent** | Matte carbon, 4–6 px rounding |
+| 🔵 **Classic** | Blue accents |
 
-The `Glass Opacity` slider (15–80%) adjusts the window tint live. Intermediate containers stay fully transparent so layers do not stack into a wall.
+Intermediate containers stay fully transparent so layers do not stack into a wall. `Glass Opacity` (15–80%) adjusts the window tint live in Galaxy.
 
 ---
 
@@ -109,23 +110,23 @@ All options live in Openplanet's plugin settings (there is no separate in-plugin
 | Setting | Default | Meaning |
 |---|---|---|
 | `Show dashboard on start` | on | Open the window with the game |
-| `Galaxy theme` | on | Use the transparent Glass look now |
-| `UI Theme` | Classic | Colour scheme when `Galaxy theme` is off |
-| `UI scale` | 1.25 | Font and card scale (1.0–2.0) |
-| `Glass Opacity` | 0.55 | Window tint strength (Glass theme) |
-| `Show moon phase percent` | on | Show illumination on tiles |
+| `Show advanced settings` | off | Master gate for dev/admin options (test mode, QA preview, debug, map overrides, sync internals) |
+| `UI Theme` | Galaxy | Classic / GoalAdvent / Galaxy |
+| `UI Size` | Large | Preset (VerySmall … Huge) or Custom |
+| `Glass Opacity` | 0.45 | Window tint strength (Galaxy only) |
+| `Show snowflake colour token` | on | Show the three-letter day colour in the tile tooltip |
 | `Show day details` | off | Side panel with details instead of the full-width grid |
 | `Show in-game tips` | on | Short hint in the calendar tab |
 | `Show notifications` | on | Banners for completed days and bounties |
 | `Auto sync` | on | Refresh results every 20 seconds |
-| `Sync mode` | 0 (effective 2) | 0 offline, 1 shared folder, 2 HTTP worker |
-| `Worker URL` | baked in | Cloudflare Worker base URL |
+| `Sync mode` | 0 (effective 2) | 0 auto/offline, 1 shared folder, 2 HTTP worker (advanced) |
+| `Worker URL` | baked in | Cloudflare Worker base URL (advanced) |
 | `Event server keyword` | pursuit | Restrict detection to the event server |
 | `Allowed titlepacks` | Pursuit,PursuitStadium | Title ids where detection may run |
-| `Map UID to day` | empty | `UID=day` pairs for maps without `#N` |
-| `Force current map as day` | 0 | 1–25 override for testing |
-| `Debug overlay` | off | Admin diagnostics window |
-| `QA preview` | 0 | Review the finished UI without saving or submitting anything: 0 off, 1 all 25 days done, 2 CP tier mix, 3 finale only |
+| `Map UID to day` | empty | `UID=day` pairs for maps without `#N` (advanced) |
+| `Force current map as day` | 0 | 1–25 override for testing (advanced) |
+| `Debug overlay` | off | Admin diagnostics window (advanced) |
+| `QA preview` | 0 | Review the finished UI without saving or submitting: 0 off, 1 all 25 days done, 2 CP tier mix, 3 finale only (advanced) |
 
 ---
 
