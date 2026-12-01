@@ -257,7 +257,7 @@ check('QA clean slate marker exists', has(cfg, 'QA_CLEAN_MARKER') && has(cal, 'I
 check('QA preview setting exists', /int S_QaPreview\s*=\s*0/.test(cfg) && has(cfg, 'QA preview'));
 check('QA preview applied on load', has(cal, 'ApplyQaPreview();'));
 check('QA preview restored after sync', has(sync, 'ApplyQaPreview();'));
-check('QA preview never saves', /void SaveProgress\(\) \{\s*\n\s*if \(S_QaPreview > 0\) return;/.test(cal));
+check('QA preview never saves', /void SaveProgress\(\) \{[\s\S]{0,200}g_previewActive \|\| S_QaPreview > 0\) return;/.test(cal));
 check('QA preview never submits', has(hunt, 'if (S_QaPreview > 0) return;'));
 check('QA preview has three variants', has(cal, 'S_QaPreview == 1') || has(cal, 'S_QaPreview == 2') && has(cal, 'S_QaPreview == 3'));
 check('leaving QA preview reloads the real save',
@@ -409,6 +409,21 @@ check('grey obsidian tiles', /tileBg = vec4\(0\.095/.test(theme));
 check('grey glass tiles', /vec4\(1\.000, 1\.000, 1\.000, 0\.09\)/.test(theme));
 check('original muted text', /textMuted\s+= vec4\(1\.000, 1\.000, 1\.000, 0\.50\)/.test(theme));
 check('no dark emerald DONE surface', !/em\.x \* 0\.14f/.test(uias));
+check('window fits the display', /Math::Min\(byH, byW\)/.test(uias) &&
+  /SetNextWindowSizeConstraints\(int\(minW\), int\(minH\), int\(maxW\), int\(maxH\)\)/.test(uias) &&
+  /float maxW = sw > 0/.test(uias));
+check('tab row fills the width', /float extra = Math::Max\(0\.0f, \(rowAvail - needSum\)/.test(uias) &&
+  /TabButtonWidth\(tabNames\[i\]\) \+ extra/.test(uias));
+check('every list table scrolls', (uias.match(/TableFlags::ScrollY/g) || []).length >= 3 &&
+  /"##goaladventBoardTable", 4, flags, vec2\(0, -38\.0f \* UiK\(\)\)/.test(uias) &&
+  /"##goaladventFeedTable", 2, flags, vec2\(0, -38\.0f \* UiK\(\)\)/.test(uias));
+check('table columns measure their headers', /float ColW\(const string &in sample/.test(uias) &&
+  /ColW\("BOUNTIES", 88\.0f\)/.test(uias) && /ColW\("000 CP \| 50\+", 80\.0f\)/.test(uias));
+check('tile caption keeps the state word', /statusLine\.IndexOf\(" \| "\)/.test(uias) &&
+  /caption = label \+ " \| " \+ shortStatus;/.test(uias));
+check('server mirror is persisted after a sync', /bool dirty = false;/.test(sync) &&
+  /if \(dirty\) SaveProgress\(\);/.test(sync) &&
+  /if \(best > g_bests\[idx\]\) \{/.test(sync));
 
 // --- progressive snowflake reveal -------------------------------------------
 const revealFn = (uias.match(/bool SnowflakeRevealed\(int day\) \{[\s\S]*?\n\}/) || [''])[0];

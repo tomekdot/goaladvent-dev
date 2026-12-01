@@ -261,6 +261,10 @@ bool JsonBoolOr(Json::Value@ obj, const string &in key, bool fallback) {
 void ApplyState(const string &in body) {
     Json::Value@ root = Json::Parse(body);
     if (root is null || root.GetType() != Json::Type::Object) return;
+    // The server mirror must survive a restart: /state can raise the day total,
+    // the best CP and the badges, and without a save those gains vanish on the
+    // next load when the local file is read again. Write once, only if changed.
+    bool dirty = false;
 
     Json::Value@ dayColours = root["dayColours"];
     if (dayColours !is null && dayColours.GetType() == Json::Type::Object) {
@@ -309,7 +313,10 @@ void ApplyState(const string &in body) {
         g_status = "New event day | checkpoint total restarted.";
     }
     int serverDayCp = ClampCp(JsonIntOr(root, "dayCp", 0));
-    if (serverDayCp > g_dayCp) g_dayCp = serverDayCp;
+    if (serverDayCp > g_dayCp) {
+        g_dayCp = serverDayCp;
+        dirty = true;
+    }
     // A reinstall or a second client can already have a higher bucket total
     // than this local run; keep the whole-day number in sync with the server.
     if (serverDayCp > g_sessionCp) {
@@ -320,11 +327,13 @@ void ApplyState(const string &in body) {
     if (root.HasKey("badges")) {
         Json::Value@ badges = root["badges"];
         if (badges !is null && badges.GetType() == Json::Type::Array) {
+            uint badgesBefore = g_badges.Length;
             for (uint i = 0; i < badges.Length; i++) {
                 Json::Value@ badge = badges[i];
                 if (badge is null || badge.GetType() != Json::Type::String) continue;
                 AddBadge(string(badge));
             }
+            if (g_badges.Length > badgesBefore) dirty = true;
         }
     }
 
@@ -339,14 +348,20 @@ void ApplyState(const string &in body) {
             int idx = day - 1;
 
             int value = ClampCp(JsonIntOr(dayObj, "bountyCp", 0));
-            if (value > g_bountyCp[idx]) g_bountyCp[idx] = value;
+            if (value > g_bountyCp[idx]) {
+                g_bountyCp[idx] = value;
+                dirty = true;
+            }
             string holder = JsonStrOr(dayObj, "bountyHolder", "");
             if (holder.Length > 0) g_bountyHolder[idx] = holder;
             // Canonical owner from the server. An empty value means an older
             // worker or a legacy row, so the display name stays the fallback.
             g_bountyHolderId[idx] = JsonStrOr(dayObj, "bountyHolderAccountId", "");
             int best = ClampCp(JsonIntOr(dayObj, "myBestCp", 0));
-            if (best > g_bests[idx]) g_bests[idx] = best;
+            if (best > g_bests[idx]) {
+                g_bests[idx] = best;
+                dirty = true;
+            }
         }
     }
 
@@ -410,6 +425,7 @@ void ApplyState(const string &in body) {
 
     // A live sync may have overwritten the mock arrays; restore the preview.
     ApplyQaPreview();
+    if (dirty) SaveProgress();   // blocked while the QA preview holds the arrays
 
     g_lastSyncStamp = int(Time::Stamp);
 }

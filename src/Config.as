@@ -100,7 +100,7 @@ int S_MapDayOverride = 0;
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "0.8.18-dev";
+const string PLUGIN_VERSION = "0.8.19-dev";
 
 // ---------------------------------------------------------------------------
 // Tuning
@@ -317,6 +317,9 @@ string g_lastTopEvent = "";
 // Last seen QA preview mode. Leaving the preview reloads the real save instead
 // of keeping the mock arrays that S_QaPreview filled in memory.
 int g_lastQaPreview = -1;
+// True while the arrays hold mock data. SaveProgress() refuses to write until
+// ResetProgress() reloads the real save, so an unload cannot persist a preview.
+bool g_previewActive = false;
 
 // ---------------------------------------------------------------------------
 // Sync state

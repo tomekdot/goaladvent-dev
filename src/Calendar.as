@@ -384,6 +384,7 @@ string BadgeSummary() {
 // Storage
 // ---------------------------------------------------------------------------
 void ResetProgress() {
+    g_previewActive = false;   // arrays are about to hold real values again
     g_opened.Resize(DAY_COUNT);
     g_bests.Resize(DAY_COUNT);
     g_points.Resize(DAY_COUNT);
@@ -411,6 +412,7 @@ void ResetProgress() {
 // and the submit path are disabled while it is on, so the real save is safe.
 void ApplyQaPreview() {
     if (S_QaPreview <= 0) return;
+    g_previewActive = true;
     g_badges.Resize(0);
     g_bountiesWon = 0;
     for (int i = 0; i < DAY_COUNT; i++) {
@@ -543,7 +545,9 @@ void SyncQaPreviewMode() {
 }
 
 void SaveProgress() {
-    if (S_QaPreview > 0) return;   // never write mock data over a real save
+    // Refuse while the arrays hold preview data, even after a Settings change to
+    // 0 - the mock season must never reach the disk, including on unload.
+    if (g_previewActive || S_QaPreview > 0) return;
     if (IO::FileExists(QA_CLEAN_MARKER)) return;   // reset in progress
     Json::Value@ root = Json::Object();
     root["version"] = 2;

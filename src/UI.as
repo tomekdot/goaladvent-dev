@@ -15,6 +15,16 @@ float UiScale() {
     float s = UiScaleValue(S_UIScale);
     if (s < 0.85f) s = 0.85f;
     if (s > 1.70f) s = 1.70f;
+    // The designed window is 920x620 at 1.5. A large preset on a small screen
+    // would push it past the borders, so cap the scale to 92% of the display.
+    int sw = Display::GetWidth();
+    int sh = Display::GetHeight();
+    if (sw > 0 && sh > 0) {
+        float byH = (float(sh) * 0.92f) / 620.0f * 1.5f;
+        float byW = (float(sw) * 0.92f) / 920.0f * 1.5f;
+        float fit = Math::Min(byH, byW);
+        if (fit < s) s = Math::Max(fit, 0.85f);
+    }
     return s;
 }
 
@@ -486,11 +496,16 @@ bool DrawCenteredDayTile(int day, const string &in icon, const string &in label,
     dl.AddRectFilled(vec4(r.x, r.y + r.w - barH, r.z, barH), g_palette.tileFooter);
     string caption = label;
     if (statusLine.Length > 0) caption += " | " + statusLine;
-    vec2 capSize = UI::MeasureString(caption, null, FS_LABEL);
-    if (capSize.x > tileW - 6.0f * UiK() && statusLine.Length > 0) {
-        caption = label;
-        capSize = UI::MeasureString(caption, null, FS_LABEL);
+    float maxCapW = tileW - 6.0f * UiK();
+    if (statusLine.Length > 0 && UI::MeasureString(caption, null, FS_LABEL).x > maxCapW) {
+        // Narrow tile: keep the state word ("DONE") and drop the tier name.
+        int cut = statusLine.IndexOf(" | ");
+        string shortStatus = cut > 0 ? statusLine.SubStr(0, cut) : statusLine;
+        caption = label + " | " + shortStatus;
+        // Still too wide: the day label alone.
+        if (UI::MeasureString(caption, null, FS_LABEL).x > maxCapW) caption = label;
     }
+    vec2 capSize = UI::MeasureString(caption, null, FS_LABEL);
     dl.AddText(vec2(cx - capSize.x * 0.5f,
                     r.y + r.w - barH + (barH - capSize.y) * 0.5f),
                TextMain(), caption, null, FS_LABEL);
@@ -1007,6 +1022,15 @@ vec4 FeedEventColour(const string &in line) {
     return IceBlue();
 }
 
+// Fixed table column: the designed minimum, or the measured sample if it is
+// wider. A hard-coded width clipped headers and values such as "BOUNTIES" or
+// "000 CP | 50+", and the needed width changes with the UI scale.
+float ColW(const string &in sample, float minPx) {
+    float measured = UI::MeasureString(sample, null, FS_BODY).x + 16.0f * UiK();
+    float floorW = minPx * UiK();
+    return measured > floorW ? measured : floorW;
+}
+
 void RenderLeaderboardTab() {
     DrawSectionHeader("LEADERBOARD", tostring(int(g_boardNames.Length)) + " players");
     if (g_boardNames.Length == 0) {
@@ -1017,15 +1041,19 @@ void RenderLeaderboardTab() {
         return;
     }
 
-    int flags = UI::TableFlags::RowBg | UI::TableFlags::PadOuterX;
+    int flags = UI::TableFlags::RowBg | UI::TableFlags::PadOuterX |
+                UI::TableFlags::ScrollY | UI::TableFlags::NoSavedSettings;
     UI::PushStyleColor(UI::Col::TableRowBg, vec4(0.10, 0.10, 0.11, 0.55));
     UI::PushStyleColor(UI::Col::TableRowBgAlt, vec4(0.14, 0.14, 0.15, 0.55));
     UI::PushFontSize(FS_BODY);
-    if (UI::BeginTable("##goaladventBoardTable", 4, flags)) {
-        UI::TableSetupColumn("#", UI::TableColumnFlags::WidthFixed, 36.0f * UiK());
+    // The table ends just above the refresh button and scrolls on its own; the
+    // main window refuses the wheel, so without ScrollY the rows below the
+    // window edge were unreachable.
+    if (UI::BeginTable("##goaladventBoardTable", 4, flags, vec2(0, -38.0f * UiK()))) {
+        UI::TableSetupColumn("#", UI::TableColumnFlags::WidthFixed, ColW("100", 36.0f));
         UI::TableSetupColumn("PLAYER", UI::TableColumnFlags::WidthStretch);
-        UI::TableSetupColumn("POINTS", UI::TableColumnFlags::WidthFixed, 84.0f * UiK());
-        UI::TableSetupColumn("BOUNTIES", UI::TableColumnFlags::WidthFixed, 88.0f * UiK());
+        UI::TableSetupColumn("POINTS", UI::TableColumnFlags::WidthFixed, ColW("POINTS", 84.0f));
+        UI::TableSetupColumn("BOUNTIES", UI::TableColumnFlags::WidthFixed, ColW("BOUNTIES", 88.0f));
         UI::TableHeadersRow();
         for (uint i = 0; i < g_boardNames.Length; i++) {
             UI::TableNextRow();
@@ -1078,12 +1106,13 @@ void RenderFeedTab() {
         return;
     }
 
-    int flags = UI::TableFlags::RowBg | UI::TableFlags::PadOuterX;
+    int flags = UI::TableFlags::RowBg | UI::TableFlags::PadOuterX |
+                UI::TableFlags::ScrollY | UI::TableFlags::NoSavedSettings;
     UI::PushStyleColor(UI::Col::TableRowBg, vec4(0.10, 0.10, 0.11, 0.55));
     UI::PushStyleColor(UI::Col::TableRowBgAlt, vec4(0.14, 0.14, 0.15, 0.55));
     UI::PushFontSize(FS_BODY);
-    if (UI::BeginTable("##goaladventFeedTable", 2, flags)) {
-        UI::TableSetupColumn("#", UI::TableColumnFlags::WidthFixed, 36.0f * UiK());
+    if (UI::BeginTable("##goaladventFeedTable", 2, flags, vec2(0, -38.0f * UiK()))) {
+        UI::TableSetupColumn("#", UI::TableColumnFlags::WidthFixed, ColW("100", 36.0f));
         UI::TableSetupColumn("EVENT", UI::TableColumnFlags::WidthStretch);
         UI::TableHeadersRow();
         for (uint i = 0; i < g_liveFeed.Length; i++) {
@@ -1154,16 +1183,20 @@ void RenderBountyTab() {
                      tostring(BOUNTY_POINTS) + " pts once per day).");
     UI::Dummy(vec2(0, 4));
 
+    // Measure before BeginTable: inside a table the content region is a cell.
+    float availW = UI::GetContentRegionAvail().x;
+    float holderW = Math::Clamp(availW * 0.30f, 128.0f * UiK(), 220.0f * UiK());
+
     int flags = UI::TableFlags::RowBg | UI::TableFlags::PadOuterX |
                 UI::TableFlags::ScrollY | UI::TableFlags::NoSavedSettings;
     UI::PushStyleColor(UI::Col::TableRowBg, vec4(0.10, 0.10, 0.11, 0.55));
     UI::PushStyleColor(UI::Col::TableRowBgAlt, vec4(0.14, 0.14, 0.15, 0.55));
     UI::PushFontSize(FS_BODY);
     if (UI::BeginTable("##goaladventBountyTable", 4, flags, vec2(0, -38.0f * UiK()))) {
-        UI::TableSetupColumn("DAY", UI::TableColumnFlags::WidthFixed, 68.0f * UiK());
+        UI::TableSetupColumn("DAY", UI::TableColumnFlags::WidthFixed, ColW("DAY 25", 68.0f));
         UI::TableSetupColumn("MAP", UI::TableColumnFlags::WidthStretch);
-        UI::TableSetupColumn("RECORD", UI::TableColumnFlags::WidthFixed, 80.0f * UiK());
-        UI::TableSetupColumn("HOLDER", UI::TableColumnFlags::WidthFixed, 128.0f * UiK());
+        UI::TableSetupColumn("RECORD", UI::TableColumnFlags::WidthFixed, ColW("000 CP | 50+", 80.0f));
+        UI::TableSetupColumn("HOLDER", UI::TableColumnFlags::WidthFixed, holderW);
         UI::TableHeadersRow();
         for (int day = 1; day <= DAY_COUNT; day++) {
             UI::TableNextRow();
@@ -1259,6 +1292,15 @@ void RenderWorkspace() {
         float tabH = 28.0f * UiK();
         float syncW = SyncButtonWidth();
 
+        // Spread the spare width evenly across the four tabs, so the row fills
+        // the window and the sync button lands exactly on the right edge.
+        // A tab never shrinks below its measured label width.
+        float needSum = 0.0f;
+        for (int k = 0; k < int(tabNames.Length); k++) needSum += TabButtonWidth(tabNames[k]);
+        float rowAvail = UI::GetContentRegionAvail().x - syncW - TabSyncGap()
+                         - 3.0f * TabGap() - 1.0f;
+        float extra = Math::Max(0.0f, (rowAvail - needSum) / float(tabNames.Length));
+
         for (int i = 0; i < int(tabNames.Length); i++) {
             if (i > 0) UI::SameLine(0, TabGap());
             bool active = (g_activeTab == i);
@@ -1277,7 +1319,7 @@ void RenderWorkspace() {
             UI::PushStyleColor(UI::Col::ButtonActive, g_palette.tabHoverBg);
             UI::PushStyleColor(UI::Col::Text, txt);
             UI::PushStyleColor(UI::Col::Border, brd);
-            float tw = TabButtonWidth(tabNames[i]);
+            float tw = TabButtonWidth(tabNames[i]) + extra;
             if (UI::Button(tabNames[i] + "##tab" + tostring(i), vec2(tw, tabH))) {
                 g_activeTab = i;
                 g_confirmReset = false;
@@ -1287,8 +1329,8 @@ void RenderWorkspace() {
 
         // Glass sync icon on the right, in the same tab row.
         float availRight = UI::GetContentRegionAvail().x;
-        if (availRight >= syncW + 4.0f * UiK()) {
-            UI::SameLine(0, availRight - syncW);
+        if (availRight >= syncW + TabSyncGap()) {
+            UI::SameLine(0, TabSyncGap());
             UI::BeginDisabled(g_syncing);
             if (GlassButton(Icons::Refresh + "##topSync", vec2(syncW, tabH))) {
                 SyncNow();
@@ -1331,15 +1373,28 @@ void RenderDashboard() {
                  140.0f * UiK();
     float minH = (S_ShowDayDetails ? 460.0f : 400.0f) * UiK();
 
+    // Never let the window exceed the display: the size constraints also clamp
+    // a window that was already saved at a larger size in a previous session.
+    int sw = Display::GetWidth();
+    int sh = Display::GetHeight();
+    float maxW = sw > 0 ? float(sw) * 0.96f : 4000.0f;
+    float maxH = sh > 0 ? float(sh) * 0.94f : 4000.0f;
+    if (minW > maxW) minW = maxW;
+    if (minH > maxH) minH = maxH;
+
     vec2 winSize = ComputeWindowSize();
     bool applyAlways = CustomWindowLocked();
     if (winSize.x < minW + 60.0f * UiK()) winSize.x = minW + 60.0f * UiK();
     if (winSize.y < minH) winSize.y = minH;
+    if (winSize.x > maxW) winSize.x = maxW;
+    if (winSize.y > maxH) winSize.y = maxH;
     UI::SetNextWindowSize(int(winSize.x), int(winSize.y),
                           applyAlways ? UI::Cond::Always : UI::Cond::FirstUseEver);
-    UI::SetNextWindowSizeConstraints(int(minW), int(minH), 4000, 4000);
+    UI::SetNextWindowSizeConstraints(int(minW), int(minH), int(maxW), int(maxH));
     if (CustomWindowLocked()) {
-        UI::SetNextWindowPos(int(S_PosX), int(S_PosY), UI::Cond::Always);
+        float px = Math::Clamp(float(S_PosX), 0.0f, Math::Max(0.0f, float(sw) - winSize.x));
+        float py = Math::Clamp(float(S_PosY), 0.0f, Math::Max(0.0f, float(sh) - winSize.y));
+        UI::SetNextWindowPos(int(px), int(py), UI::Cond::Always);
     } else if (!g_windowSizeApplied) {
         UI::SetNextWindowPos(24, 40, UI::Cond::FirstUseEver);
         g_windowSizeApplied = true;

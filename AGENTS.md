@@ -103,7 +103,10 @@ editing code. The broader workspace rules also apply:
   fills the in-memory arrays with a mock 25-day season for release review.
   `ApplyQaPreview()` runs after `LoadProgress()` and after every `ApplyState()`;
   while it is on, `SaveProgress()`, `TrackGoalHunt()` and the submit path are
-  disabled so the real save and D1 are untouched. Openplanet caches newly
+  disabled so the real save and D1 are untouched. `g_previewActive` latches on
+  the first preview fill and is cleared only by `ResetProgress()`, so
+  `SaveProgress()` still refuses after the setting returns to 0 - not even the
+  `OnDisabled` save on unload can write a mock season to disk. Openplanet caches newly
   added settings until a full restart - to test a variant before that, change
   the default in `Config.as` and reload. Setting the mode back to 0 does not
   need a reload: `SyncQaPreviewMode()` in `Update()` notices the transition and
@@ -155,6 +158,19 @@ editing code. The broader workspace rules also apply:
 - Calendar tile height is derived from available column height (60-84 px);
   moon percentage sits on its own centred line below the status, never in the
   top-right corner where it collided with the tile icon.
+- The dashboard never exceeds the display. `UiScale()` caps the chosen preset so
+  the designed 920x620 window fits inside 92% of the screen, and
+  `SetNextWindowSizeConstraints` uses 96% width / 94% height as the maximum, so
+  a window saved larger in an earlier session is clamped as well. The four tabs
+  share the leftover width evenly (`extra` in `RenderWorkspace`) and the sync
+  icon lands on the right edge instead of being pushed out. Leaderboard and
+  live feed tables use `TableFlags::ScrollY` with `vec2(0, -38 * UiK())` so
+  every row is reachable - the main window still refuses the mouse wheel, so a
+  table without `ScrollY` makes its lower rows unreachable. Fixed columns use
+  `ColW()`, which keeps the designed minimum but grows to the measured header
+  or value (`BOUNTIES`, `000 CP | 50+`) instead of clipping it. A tile caption
+  degrades `02 | DONE | gold` -> `02 | DONE` -> `02` by measured width; the
+  tier name stays in the tooltip.
 - `TextMuted()` is deliberately 40% brighter than the raw palette value so
   labels, hints and footer text stay readable. Adjust there, not in `Theme.as`.
 - `Transparent Glass` uses neutral backgrounds (R == G == B). Intermediate
@@ -293,6 +309,9 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
   and `GoldTierCp()` is `g_cpMilestones[4]`, so there are no separate
   `SILVER_CP` / `GOLD_CP` constants that can drift from the milestones.
 - Local JSON (`GoalmasAdvent.json`) is authoritative; the worker is a mirror.
+  `ApplyState()` writes the save once per poll when `/state` raised the day
+  total, a best CP, a bounty record or a badge, so gains mirrored from the
+  server survive a restart; an unchanged poll does not touch the disk.
 - Map detection uses UID mappings learned by the worker first, then the name
   parser (`#N Goal Hunt`, `Goal Hunt Day N`, `GH N`, `goalhuntarena`), then the
   UTC event day. The old "name only" rule is obsolete.
