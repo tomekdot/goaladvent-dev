@@ -44,8 +44,22 @@ editing code. The broader workspace rules also apply:
   number, so they need a UID mapping; the debug button adds the current map to
   the selected day immediately.
 - Debug panel has `Copy log to clipboard` (`IO::SetClipboard`), which pastes
-  the full state line, status, server-test result and all collected errors as
-  one block. Keep `DebugStateLine()` as the single source for log and clipboard.
+  the full state line, status, server-test result and every log line as one
+  block. Keep `DebugStateLine()` as the single source for log and clipboard.
+- Logging policy (`Debug.as`): one `DebugLog(level, source, detail)` writes the
+  capped (`DEBUG_LOG_MAX = 50`) ring `g_debugLog`, collapses a repeated
+  identical line into `(xN)` and only echoes to `Openplanet.log` when `S_Debug`
+  is on - a normal player's log must stay clean. `DebugError()` = `ERR` is for
+  something the plugin failed to do (no request object, HTTP 5xx); `DebugWarn()`
+  = `WARN` is for an expected server answer (403 day-not-open, 400 rejected
+  run, 429 cooldown, a failed poll) that the client handles on purpose. Never
+  print per frame or per poll.
+- `/submit` response handling: 200 saves, 403 means the PC clock is wrong (drop
+  the run, tell the player), 400 means the worker refused the payload
+  permanently (`unrealistic`, CP out of range) so the run is dropped after one
+  line that carries the server's `error` code via `ApiErrorReason()`; 429 is the
+  submit cooldown and is the only retryable rejection. 5xx retries with
+  `QueueSubmitRetry()` (`g_submitRetries` caps it at 5).
 - The optional day-details strip (`S_ShowDayDetails`, default off) is split:
   a non-scrolling body child plus a fixed 46 px action row (`RenderDayAction`)
   so the button is always visible. The default view is the full-width grid

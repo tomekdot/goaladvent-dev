@@ -73,7 +73,7 @@ Never kill `ManiaPlanet.exe` from an agent; ask the user to reload.
 | `src/Sync.as` | Banner/feed, folder + HTTP transports, `/state` parsing, self-test |
 | `src/Theme.as` | `ThemePalette` with colours, alpha and corner radii for both themes |
 | `src/UI.as` | Single dashboard layout, tabs, grid, HUD, banner, footer, MP colour parser |
-| `src/Debug.as` | Admin overlay, `DebugStateLine()`, clipboard log export, error history |
+| `src/Debug.as` | Admin overlay, `DebugStateLine()`, clipboard log export, capped log history |
 | `src/Main.as` | Entry points: `Main`, `Update`, `Render`, `RenderInterface`, `RenderMenu` |
 | `backend/worker.js` | Cloudflare Worker: `/`, `/state`, `/submit`, `/admin` |
 | `backend/schema.sql` | D1 tables: `players`, `bounties`, `events`, `map_days` |
@@ -312,7 +312,7 @@ instead of raw text.
 Debug panel shows at the top: server online/not confirmed, HTTP code, last
 sync age, board row count, detected Goal Hunt day, map name, map type, UID,
 playable state. Buttons: Test server, Assign this map to day N, Copy log to
-clipboard, Log state to Openplanet.log, Run sync now, Clear errors.
+clipboard, Log state to Openplanet.log, Run sync now, Clear log.
 
 ---
 

@@ -450,6 +450,27 @@ check('snowflake label stays out of the tile caption',
 check('future snowflake label is neutral', has(uias, 'Snowflake ??? | not revealed'));
 check('details hide the unrevealed colour name', (uias.match(/"Not revealed"/g) || []).length >= 2);
 check('debug reports the reveal state', /snowflake=/.test(src['Debug.as']));
+// --- logging ---------------------------------------------------------------
+const dbg = src['Debug.as'];
+check('log is capped and de-duplicated',
+  /const uint DEBUG_LOG_MAX = \d+/.test(dbg) &&
+  /while \(g_debugLog\.Length > DEBUG_LOG_MAX\) g_debugLog\.RemoveAt\(0\);/.test(dbg) &&
+  /if \(key == g_debugLastKey\) \{/.test(dbg));
+check('log only echoes with the debug overlay on',
+  /if \(S_Debug\) print\("\[goaladvent\]\[LOG\] "/.test(dbg) &&
+  !/print\("\[goaladvent\]\[ERR\]/.test(dbg));
+check('log separates errors from expected rejections',
+  /void DebugWarn\(const string &in source, const string &in detail\) \{[\s\S]*?DebugLog\("WARN"/.test(dbg) &&
+  /void DebugError\(const string &in source, const string &in detail\) \{[\s\S]*?DebugLog\("ERR"/.test(dbg));
+check('server refusal reason is logged', /string ApiErrorReason\(const string &in body\)/.test(dbg) &&
+  /JsonStrOr\(root, "error", ""\)/.test(dbg) && /ApiErrorReason\(req\.String\(\)\)/.test(hunt) &&
+  /string RejectText\(const string &in reason\)/.test(hunt) &&
+  /"Run rejected \| " \+ RejectText\(reason\)/.test(hunt));
+check('rejected runs are not retried', /else if \(code == 400\) \{/.test(hunt) &&
+  /else if \(code == 429\) \{/.test(hunt) &&
+  !/else if \(code == 400\) \{[\s\S]{0,600}QueueSubmitRetry\(\)/.test(hunt) &&
+  /else if \(code == 429\) \{[\s\S]{0,400}QueueSubmitRetry\(\)/.test(hunt));
+check('state line counts log entries', /" log=" \+ tostring\(g_debugLog\.Length\)/.test(dbg));
 check('server colour lock is untouched', /INSERT OR IGNORE INTO day_colours/.test(worker) &&
   /payload\["colourIndex"\] = day/.test(hunt));
 

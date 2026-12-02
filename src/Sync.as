@@ -457,7 +457,9 @@ void SyncState() {
     } else {
         g_lastSyncOk = false;
         g_status = "Sync failed (HTTP " + tostring(code) + ").";
-        DebugError("sync", "HTTP " + tostring(code));
+        // A failed poll is usually the server or the network; the next poll
+        // retries on its own, so this is a warning, not an error.
+        DebugWarn("sync", "HTTP " + tostring(code));
     }
     g_syncing = false;
 }

@@ -4,14 +4,52 @@
 bool g_showDebug = false;
 string g_copyStatus = "";
 
-// Rolling error history for the admin panel. The player only sees g_status;
-// this keeps the last few real failures readable without opening the log.
-array<string> g_debugErrors;
+// Rolling log history for the admin panel and support reports. It is capped and
+// de-duplicated: a retry loop or a dead endpoint must not flood the panel or
+// the save file. Normal play (a rejected run, a cooldown) is a WARN, not an
+// error, because nothing is broken and the player cannot act on it.
+array<string> g_debugLog;
+const uint DEBUG_LOG_MAX = 50;
+string g_debugLastKey = "";
+int g_debugRepeat = 0;
 
+// Echo to Openplanet.log only while the debug overlay is enabled. Before this,
+// every player's log collected [ERR] lines they never asked for.
+void DebugLog(const string &in level, const string &in source, const string &in detail) {
+    string key = level + " " + source + ": " + detail;
+    if (key == g_debugLastKey) {
+        g_debugRepeat++;
+        if (g_debugLog.Length > 0) {
+            g_debugLog[g_debugLog.Length - 1] = "[" + tostring(int(Time::Stamp)) + "] " + key +
+                                               " (x" + tostring(g_debugRepeat + 1) + ")";
+        }
+        return;
+    }
+    g_debugLastKey = key;
+    g_debugRepeat = 0;
+    g_debugLog.InsertLast("[" + tostring(int(Time::Stamp)) + "] " + key);
+    while (g_debugLog.Length > DEBUG_LOG_MAX) g_debugLog.RemoveAt(0);
+    if (S_Debug) print("[goaladvent][LOG] " + g_debugLog[g_debugLog.Length - 1]);
+}
+
+// A real failure: the plugin could not do what it was asked to do.
 void DebugError(const string &in source, const string &in detail) {
-    string line = "[" + tostring(int(Time::Stamp)) + "] " + source + ": " + detail;
-    g_debugErrors.InsertLast(line);
-    print("[goaladvent][ERR] " + line);
+    DebugLog("ERR", source, detail);
+}
+
+// An expected rejection: the server refused a submit or a poll and the client
+// reacts on purpose. Kept for support reports, but not an error.
+void DebugWarn(const string &in source, const string &in detail) {
+    DebugLog("WARN", source, detail);
+}
+
+// The worker answers JSON failures as { ok: false, error: "unrealistic" }. A log
+// line that only says "HTTP 400" hides the reason, so pull it out when present.
+string ApiErrorReason(const string &in body) {
+    Json::Value@ root = Json::Parse(body);
+    if (root is null || root.GetType() != Json::Type::Object) return "no reason";
+    string reason = JsonStrOr(root, "error", "");
+    return reason.Length > 0 ? reason : "no reason";
 }
 
 string QaResultText() {
@@ -32,7 +70,7 @@ string DebugStateLine() {
     return "version=" + PLUGIN_VERSION + " theme=" + themeName +
            " localDate=" + localDate +
            " eventSeason=" + tostring(eventSeason) +
-           " errors=" + tostring(g_debugErrors.Length) +
+           " log=" + tostring(g_debugLog.Length) +
            " qa=" + QaResultText() +
            " qaPreview=" + tostring(S_QaPreview) +
            " opacity=" + tostring(S_GlassOpacity) +
@@ -126,14 +164,14 @@ void CopyDebugLog() {
     string text = "[goaladvent][DBG] " + DebugStateLine() + "\n";
     text += "[goaladvent][LOG] status: " + g_status + "\n";
     text += "[goaladvent][LOG] server test: " + g_selfTestResult + "\n";
-    for (uint i = 0; i < g_debugErrors.Length; i++) {
-        text += "[goaladvent][ERR] " + g_debugErrors[i] + "\n";
+    for (uint i = 0; i < g_debugLog.Length; i++) {
+        text += "[goaladvent][LOG] " + g_debugLog[i] + "\n";
     }
     for (uint i = 0; i < g_mapHistory.Length; i++) {
         text += "[goaladvent][MAP] " + g_mapHistory[i] + "\n";
     }
     IO::SetClipboard(text);
-    g_copyStatus = "Copied " + tostring(g_debugErrors.Length) + " error line(s) to clipboard.";
+    g_copyStatus = "Copied " + tostring(g_debugLog.Length) + " log line(s) to clipboard.";
 }
 
 // Readability helpers for the debug window: a spaced gold section header with
@@ -285,23 +323,25 @@ void RenderDebugWindow() {
         }
     }
 
-    DebugSection("LAST ERRORS (" + tostring(g_debugErrors.Length) + ")");
-    if (g_debugErrors.Length == 0) {
+    DebugSection("RECENT EVENTS (" + tostring(g_debugLog.Length) + ")");
+    if (g_debugLog.Length == 0) {
         UI::Text("  none");
     } else {
-        uint start = g_debugErrors.Length > 8 ? g_debugErrors.Length - 8 : 0;
-        for (uint i = g_debugErrors.Length; i > start; i--) {
-            UI::TextWrapped("  " + g_debugErrors[i - 1]);
+        uint start = g_debugLog.Length > 8 ? g_debugLog.Length - 8 : 0;
+        for (uint i = g_debugLog.Length; i > start; i--) {
+            UI::TextWrapped("  " + g_debugLog[i - 1]);
         }
     }
 
     UI::Separator();
     if (UI::Button("Copy log to clipboard")) CopyDebugLog();
-    UI::SetItemTooltip("Copies state, status, server test and all error lines as one pasteable block.");
+    UI::SetItemTooltip("Copies state, status, server test and every log line (ERR and WARN) as one pasteable block.");
     UI::SameLine(0, 6);
-    if (UI::Button("Clear errors")) {
-        g_debugErrors.Resize(0);
-        g_copyStatus = "Error history cleared.";
+    if (UI::Button("Clear log")) {
+        g_debugLog.Resize(0);
+        g_debugLastKey = "";
+        g_debugRepeat = 0;
+        g_copyStatus = "Log history cleared.";
     }
     UI::SetItemTooltip("Clears only the in-memory list, not Openplanet.log.");
     if (g_copyStatus.Length > 0) UI::TextDisabled(g_copyStatus);

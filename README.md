@@ -176,7 +176,7 @@ Enable `Debug overlay` in settings. A `Debug` item appears in the plugin menu wi
 - ✅ `SERVER ONLINE` / ❌ `NOT CONFIRMED`, HTTP code, last-sync age, board rows
 - 🎯 detected Goal Hunt day and playable state
 - 📤 submit queue, CP counters, API URL, event-server check, map name/UID
-- 🔘 buttons: **Test server**, **Run sync now**, **Copy log to clipboard**, **Clear errors**
+- 🔘 buttons: **Test server**, **Run sync now**, **Copy log to clipboard**, **Clear log**
 
 A `[goaladvent][DBG]` line is written to `Openplanet.log` on load and on every map change. **Copy log to clipboard** packages state, status, test result and errors into one pasteable block.
 

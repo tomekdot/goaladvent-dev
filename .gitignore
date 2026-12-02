@@ -3,3 +3,6 @@ backend/.wrangler/
 
 # Built plugin packages are release artifacts, not source
 *.op
+
+# Agent reload marker written at runtime
+.agent-reload*

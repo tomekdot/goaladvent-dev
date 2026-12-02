@@ -775,6 +775,15 @@ void SubmitWhenFree() {
     Coroutine_SubmitCp();   // still inside a coroutine, yield() is legal here
 }
 
+// The worker answers with a machine reason ("unrealistic"). The player only
+// needs to know what to do about it, so the reason becomes a plain sentence.
+string RejectText(const string &in reason) {
+    if (reason == "unrealistic") return "checkpoints were too fast";
+    if (reason == "day-not-open") return "day is not open";
+    if (reason == "rate-limited") return "too many submits";
+    return "server refused the run";
+}
+
 void Coroutine_SubmitCp() {
     if (S_QaPreview > 0) return;
     if (g_syncing) return;
@@ -828,11 +837,31 @@ void Coroutine_SubmitCp() {
         g_submitRetries = 0;
         if (cp > g_lastSentCp) g_lastSentCp = cp;
         g_status = "Day " + tostring(day) + " is not open on the server | check the PC clock.";
-        DebugError("submit", "HTTP 403 day-not-open for day " + tostring(day));
+        DebugWarn("submit", "HTTP 403 " + ApiErrorReason(req.String()) +
+                            " | day " + tostring(day) + " cp " + tostring(cp));
         SyncState();
+    } else if (code == 400) {
+        // The worker rejected the payload itself (unrealistic run, CP out of
+        // range). Retrying the same numbers can only fail again, so mark the
+        // run as sent and drop it - one readable line, no retry loop.
+        g_submitRetries = 0;
+        if (cp > g_lastSentCp) g_lastSentCp = cp;
+        string reason = ApiErrorReason(req.String());
+        g_status = "Run rejected | " + RejectText(reason) + ".";
+        DebugWarn("submit", "HTTP 400 " + reason +
+                            " | day " + tostring(day) + " cp " + tostring(cp) +
+                            " ms " + tostring(runMs));
+        SyncState();
+    } else if (code == 429) {
+        // Normal while several checkpoints land inside the submit cooldown.
+        g_status = "Server asked to slow down | retrying.";
+        DebugWarn("submit", "HTTP 429 rate-limited | day " + tostring(day) +
+                            " cp " + tostring(cp));
+        QueueSubmitRetry();
     } else {
         g_status = "Upload failed (HTTP " + tostring(code) + ") | retrying.";
-        DebugError("submit", "HTTP " + tostring(code));
+        DebugError("submit", "HTTP " + tostring(code) + " | day " + tostring(day) +
+                             " cp " + tostring(cp));
         QueueSubmitRetry();
     }
 }
