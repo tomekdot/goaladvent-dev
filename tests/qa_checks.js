@@ -419,8 +419,9 @@ check('window fits the display', /Math::Min\(byH, byW\)/.test(uias) &&
 check('tab row fills the width', /float extra = Math::Max\(0\.0f, Math::Floor\(\(rowAvail - needSum\)/.test(uias) &&
   /TabButtonWidth\(tabNames\[i\]\) \+ extra/.test(uias));
 check('every list table scrolls', (uias.match(/TableFlags::ScrollY/g) || []).length >= 3 &&
-  /"##goaladventBoardTable", 4, flags, vec2\(0, -38\.0f \* UiK\(\)\)/.test(uias) &&
-  /"##goaladventFeedTable", 2, flags, vec2\(0, -38\.0f \* UiK\(\)\)/.test(uias));
+  /"##goaladventBoardTable", 4, flags, vec2\(0, 0\)/.test(uias) &&
+  /"##goaladventFeedTable", 2, flags, vec2\(0, 0\)/.test(uias) &&
+  /BeginChild\("##goaladventContent", vec2\(0, -FooterHeight\(\)\)/.test(uias));
 check('table columns measure their headers', /float ColW\(const string &in sample/.test(uias) &&
   /ColW\("BOUNTIES", 88\.0f\)/.test(uias) && /ColW\("000 CP \| 50\+", 80\.0f\)/.test(uias));
 check('tile caption keeps the state word', /statusLine\.IndexOf\(" \| "\)/.test(uias) &&
@@ -445,9 +446,9 @@ check('DONE caption uses tier, not snowflake',
   !/DayColourToken/.test(statusFn));
 check('snowflake label stays out of the tile caption',
   !/DayColourToken/.test(statusFn) && has(uias, 'snowflakeLine') &&
-  /DetailLine\("SNOWFLAKE"/.test(uias));
+  !/DetailLine\("SNOWFLAKE"/.test(uias));
 check('future snowflake label is neutral', has(uias, 'Snowflake ??? | not revealed'));
-check('details hide the unrevealed colour name', (uias.match(/"Not revealed"/g) || []).length >= 3);
+check('details hide the unrevealed colour name', (uias.match(/"Not revealed"/g) || []).length >= 2);
 check('debug reports the reveal state', /snowflake=/.test(src['Debug.as']));
 check('server colour lock is untouched', /INSERT OR IGNORE INTO day_colours/.test(worker) &&
   /payload\["colourIndex"\] = day/.test(hunt));
@@ -478,8 +479,8 @@ check('Calendar pairs milestone mineral with colour name',
   /vec4 MilestoneColour\(int value\)/.test(cal));
 check('milestone label uses separators',
   /"MILESTONE " \+ tostring\(value\) \+ " CP \| " \+ mineral \+ " \| "/.test(cal));
-check('milestone colour shown in HUD', /MilestoneColour\(reached\)/.test(uias) &&
-  /MilestoneLabel\(reached\)/.test(uias));
+check('milestone colour shown in HUD', /MilestoneLabel\(reached\)/.test(uias) &&
+  /MilestoneProgress\(dayCp\), vec2\(220\.0f \* UiK\(\), 20\.0f \* UiK\(\)\)/.test(uias));
 check('milestone colour shown in details', /DetailLine\("MILESTONE"/.test(uias) &&
   /MilestoneColour\(shownMilestone\)/.test(uias));
 check('milestone colour name shown in tooltip',
@@ -487,6 +488,37 @@ check('milestone colour name shown in tooltip',
   /MilestoneSummary\(best\)/.test(uias));
 check('milestone colours never change scoring', !/g_milestoneColours|MilestoneColour/.test(worker) &&
   /const int BASE_POINTS = 100/.test(cfg));
+
+// --- dashboard performance and layout ---------------------------------------
+check('UI scale is computed once per frame',
+  /float ComputeUiScale\(\) \{/.test(uias) && /float UiScale\(\) \{ return g_uiScale; \}/.test(uias) &&
+  /float UiK\(\)     \{ return g_uiK; \}/.test(uias) &&
+  /void ApplyUiScale\(\) \{\s*g_uiScale = ComputeUiScale\(\);/.test(uias) &&
+  (uias.match(/void ApplyUiScale\(\)/g) || []).length === 1);
+check('tile tooltip is built only on hover',
+  /if \(UI::IsItemHovered\(\)\) \{\s*string snowflakeLine/.test(uias.replace(/\r/g, '')));
+check('today marker and auto-selected day',
+  /if \(isToday\) \{\s*dl\.AddRectFilled\(vec4\(r\.x, r\.y, r\.z, 3\.0f \* UiK\(\)\), IceBlue\(\)\);/.test(uias.replace(/\r/g, '')) &&
+  /bool isToday, int cpTier/.test(uias) &&
+  /if \(!g_selectedInit\) \{\s*int t = CurrentEventDayUtc\(\);/.test(uias.replace(/\r/g, '')));
+check('day details body can scroll', /BeginChild\("##goaladventDayDetailsBody"[\s\S]{0,200}?UI::WindowFlags::None\)/.test(uias) &&
+  /ScrollbarSize, 6\.0f \* UiK\(\)/.test(uias));
+check('footer renders the sync status',
+  /void RenderFooter\(\) \{/.test(uias) && /g_syncing \? "Syncing with server\.\.\."/.test(uias) &&
+  /Ellipsize\(text, UI::GetContentRegionAvail\(\)\.x\)/.test(uias) &&
+  /float FooterHeight\(\) \{ return 30\.0f \* UiK\(\); \}/.test(uias));
+check('tables freeze their header and clip rows',
+  /UI::TableSetupScrollFreeze\(0, 1\)/.test(uias) &&
+  (uias.match(/UI::ListClipper /g) || []).length >= 2);
+check('leaderboard header shows your rank',
+  /int MyBoardRank\(\) \{/.test(uias) && /" \| you #" \+ tostring\(rank\)/.test(uias));
+check('bounties follow the completed day state', /DayDone\(day\) \? Emerald\(\) : TextMain\(\)/.test(uias) &&
+  !/g_opened\[day - 1\] \? Emerald\(\)/.test(uias));
+check('in-race HUD is compact', /Icons::FlagCheckered \+ " #" \+ tostring\(day\) \+ " GOAL HUNT"/.test(uias) &&
+  /prem \? "x2" : "x1"/.test(uias) &&
+  /UI::IsMouseHoveringRect\(wp, wp \+ wsz\)/.test(uias.replace(/\r/g, '')));
+check('unused helpers are gone',
+  !/DrawStatCard|DrawGlassBoxCard|DrawManiaPlanetMark|RenderHeaderCard|BadgeShort|g_confirmReset/.test(uias));
 
 // --- worker syntax ----------------------------------------------------------
 try {

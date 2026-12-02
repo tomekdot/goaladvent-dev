@@ -100,7 +100,7 @@ int S_MapDayOverride = 0;
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "1.0.1-dev";
+const string PLUGIN_VERSION = "1.0.2-dev";
 
 // ---------------------------------------------------------------------------
 // Tuning

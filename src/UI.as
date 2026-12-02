@@ -2,21 +2,22 @@
 // Only APIs verified against OpenplanetCore.json (1.29.14) are used.
 // Theme.as owns every colour and radius; these wrappers read the active one.
 
-bool g_confirmReset = false;
 int g_activeTab = 0;   // 0 Calendar, 1 Leaderboard, 2 Live feed, 3 Bounties
 bool g_windowSizeApplied = false;
+bool g_selectedInit = false;
 
 // One type scale for the whole dashboard - every text call uses one of these.
 float FS_LABEL = 13.0f;   // labels, captions
 float FS_BODY = 15.0f;    // values, sentences, table rows
 float FS_TITLE = 18.0f;   // day title, app name, section headers
 
-float UiScale() {
+float g_uiScale = 1.5f;
+float g_uiK = 1.0f;
+
+float ComputeUiScale() {
     float s = UiScaleValue(S_UIScale);
     if (s < 0.85f) s = 0.85f;
     if (s > 1.70f) s = 1.70f;
-    // The designed window is 920x620 at 1.5. A large preset on a small screen
-    // would push it past the borders, so cap the scale to 92% of the display.
     int sw = Display::GetWidth();
     int sh = Display::GetHeight();
     if (sw > 0 && sh > 0) {
@@ -28,8 +29,16 @@ float UiScale() {
     return s;
 }
 
-// Geometry factor: 1.5 is the designed size, so 1.5 -> 1.0.
-float UiK() { return UiScale() / 1.5f; }
+float UiScale() { return g_uiScale; }
+float UiK()     { return g_uiK; }
+
+void ApplyUiScale() {
+    g_uiScale = ComputeUiScale();
+    g_uiK = g_uiScale / 1.5f;
+    FS_LABEL = 13.0f * g_uiScale;
+    FS_BODY  = 15.0f * g_uiScale;
+    FS_TITLE = 18.0f * g_uiScale;
+}
 
 // A day is done when the local save says so or its mirrored best clears the
 // goal. /state raises myBestCp without touching g_opened, so best alone must
@@ -163,13 +172,6 @@ float WorkspaceMinWidth() {
     return need;
 }
 
-void ApplyUiScale() {
-    float s = UiScale();
-    FS_LABEL = 13.0f * s;
-    FS_BODY = 15.0f * s;
-    FS_TITLE = 18.0f * s;
-}
-
 // Presets scale the designed window; Custom uses the exact size from settings.
 vec2 ComputeWindowSize() {
     if (S_UIScale == EUiScale::Custom) {
@@ -226,16 +228,6 @@ string EventCountdown() {
     return "Event starts Dec 1 (in " + tostring(days) + (days == 1 ? " day)" : " days)");
 }
 
-string BadgeShort() {
-    if (g_badges.Length <= 3) return BadgeSummary();
-    string text = "";
-    for (uint i = 0; i < 3; i++) {
-        if (i > 0) text += ", ";
-        text += g_badges[i];
-    }
-    return text + "  +" + tostring(int(g_badges.Length) - 3);
-}
-
 vec4 Tone(vec4 col) {
     return vec4(col.x * 0.38, col.y * 0.38, col.z * 0.38, 1.00);
 }
@@ -264,10 +256,6 @@ void TextToneWrapped(const vec4 &in col, const string &in text) {
     UI::PopStyleColor();
 }
 
-void DrawDot(vec2 pos, float radius, vec4 col) {
-    UI::GetWindowDrawList().AddCircleFilled(pos, radius, col, 8);
-}
-
 void DrawSectionHeader(const string &in title, const string &in suffix = "") {
     vec2 p = UI::GetCursorScreenPos();
     UI::GetWindowDrawList().AddRectFilled(
@@ -285,76 +273,6 @@ void DrawSectionHeader(const string &in title, const string &in suffix = "") {
         UI::PopFontSize();
     }
     UI::Dummy(vec2(0, 5));
-}
-
-// Compact stat card: sharp corners, 2 px accent bar on the left.
-void DrawStatCard(const string &in icon, const string &in label,
-                  const string &in value, vec4 accent) {
-    UI::PushStyleColor(UI::Col::ChildBg, g_palette.tileBg);
-    UI::PushStyleColor(UI::Col::Border, g_palette.tileEdge);
-    UI::PushStyleVar(UI::StyleVar::ChildRounding, 0.0f);
-    UI::PushStyleVar(UI::StyleVar::WindowPadding, vec2(12.0f * UiK(), 8.0f * UiK()));
-    UI::PushStyleVar(UI::StyleVar::ScrollbarSize, 0.0f);
-    int flags = UI::WindowFlags::NoScrollbar | UI::WindowFlags::NoScrollWithMouse;
-    if (UI::BeginChild("##stat" + label + icon, vec2(0, 58.0f * UiK()), UI::ChildFlags::Borders, flags)) {
-        vec2 start = UI::GetCursorPos();
-        UI::PushFontSize(FS_LABEL);
-        TextTone(accent, icon);
-        UI::PopFontSize();
-        UI::SameLine(0, 6.0f * UiK());
-        UI::PushFontSize(FS_LABEL);
-        TextTone(TextMuted(), label);
-        UI::PopFontSize();
-        UI::SetCursorPos(vec2(start.x, start.y + 20.0f * UiK()));
-        UI::PushFontSize(FS_BODY);
-        TextToneWrapped(TextMain(), value);
-        UI::PopFontSize();
-    }
-    UI::EndChild();
-    vec4 r = UI::GetItemRect();
-    UI::GetWindowDrawList().AddRectFilled(vec4(r.x, r.y, 2.0f * UiK(), r.w), accent);
-    UI::PopStyleVar(3);
-    UI::PopStyleColor(2);
-}
-
-// Glass card with a dark footer strip for the title.
-void DrawGlassBoxCard(const string &in icon, const string &in title,
-                      const string &in value, vec4 accent, float w, float h) {
-    UI::PushStyleVar(UI::StyleVar::FrameRounding, 0.0f);
-    UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 1.0f);
-    UI::PushStyleColor(UI::Col::Border, g_palette.tileEdge);
-    UI::PushStyleColor(UI::Col::Button, g_palette.tileBg);
-    UI::PushStyleColor(UI::Col::ButtonHovered, g_palette.tileBg);
-    UI::PushStyleColor(UI::Col::ButtonActive, g_palette.tileBg);
-
-    UI::Button("##glasscard_" + title, vec2(w, h));
-    vec4 r = UI::GetItemRect();
-    UI::DrawList@ dl = UI::GetWindowDrawList();
-
-    // 2 px left accent.
-    dl.AddRectFilled(vec4(r.x, r.y, 2.0f * UiK(), r.w), accent);
-
-    // Dark bottom bar.
-    float barH = 22.0f * UiK();
-    dl.AddRectFilled(vec4(r.x, r.y + r.w - barH, r.z, barH), g_palette.tileFooter);
-
-    vec2 titleSz = UI::MeasureString(title, null, FS_LABEL);
-    dl.AddText(vec2(r.x + (r.z - titleSz.x) * 0.5f,
-                    r.y + r.w - barH + (barH - titleSz.y) * 0.5f),
-               TextMuted(), title, null, FS_LABEL);
-
-    // Centred icon + value in the glass area.
-    float glassH = r.w - barH;
-    string fullLine = icon + "  " + value;
-    vec2 valSz = UI::MeasureString(fullLine, null, FS_BODY);
-    float tx = r.x + (r.z - valSz.x) * 0.5f;
-    float ty = r.y + (glassH - valSz.y) * 0.5f;
-    vec2 iconSz = UI::MeasureString(icon + "  ", null, FS_BODY);
-    dl.AddText(vec2(tx, ty), accent, icon, null, FS_BODY);
-    dl.AddText(vec2(tx + iconSz.x, ty), TextMain(), value, null, FS_BODY);
-
-    UI::PopStyleColor(4);
-    UI::PopStyleVar(2);
 }
 
 // Glass action button (buttons are glass, consistent with the tiles).
@@ -411,10 +329,6 @@ void PopDashboardStyle() {
     UI::PopStyleVar(12);
 }
 
-// Kept for compatibility (not called in the main window).
-void RenderHeaderCard() {}
-void RenderFooter() {}
-
 // ---------------------------------------------------------------------------
 // Calendar grid
 // ---------------------------------------------------------------------------
@@ -462,7 +376,7 @@ string DayTileStatus(int day, float _tileW) {
 
 bool DrawCenteredDayTile(int day, const string &in icon, const string &in label,
                          const string &in statusLine, vec4 bgCol, vec4 _textCol,
-                         vec4 accent, bool isSelected, bool _isToday, int cpTier,
+                         vec4 accent, bool isSelected, bool isToday, int cpTier,
                          float tileW, float tileH) {
     if (S_TraditionalTiles) {
         vec4 tint = MixCol(vec4(bgCol.x, bgCol.y, bgCol.z, 1.0f),
@@ -519,6 +433,9 @@ bool DrawCenteredDayTile(int day, const string &in icon, const string &in label,
         : MixCol(accent, vec4(1.0f, 1.0f, 1.0f, 1.0f), 0.25f);
     dl.AddText(vec2(cx - iconSize.x * 0.5f, r.y + (glassH - iconSize.y) * 0.5f),
                iconCol, icon, null, FS_TITLE);
+    if (isToday) {
+        dl.AddRectFilled(vec4(r.x, r.y, r.z, 3.0f * UiK()), IceBlue());
+    }
 
     // The completed state is already the centre icon plus the DONE caption.
     // Corner checkmarks and tier dots looked like stray glyphs on every tile.
@@ -580,22 +497,23 @@ void RenderDayGrid() {
                                 bg, textCol, accent, day == g_selectedDay,
                                 day == today && today > 0, tier, tileW, tileH)) {
             g_selectedDay = day;
-            g_confirmReset = false;
         }
-        string snowflakeLine = !SnowflakeRevealed(day)
-            ? "Snowflake ??? | not revealed"
-            : (S_ShowSnowflakeToken
-                ? "Snowflake " + DayColourToken(day) + " | " + DayColourName(day)
-                : "Snowflake | " + DayColourName(day));
-        int reached = LastMilestone(best);
-        string milestoneLine = MilestoneLabel(reached > 0 ? reached : MILESTONE_1_CP);
-        UI::SetItemTooltip(snowflakeLine + "\n" +
-                           "Bounty: " + tostring(g_bountyCp[day - 1]) + " CP | " +
-                           Text::StripFormatCodes(g_bountyHolder[day - 1]) + "\n" +
-                           "Best: " + tostring(best) + " CP | " + CpTierLabel(tier) + "\n" +
-                           milestoneLine + "\n" +
-                           MilestoneSummary(best) + "\n" +
-                           g_hints[day - 1]);
+        if (UI::IsItemHovered()) {
+            string snowflakeLine = !SnowflakeRevealed(day)
+                ? "Snowflake ??? | not revealed"
+                : (S_ShowSnowflakeToken
+                    ? "Snowflake " + DayColourToken(day) + " | " + DayColourName(day)
+                    : "Snowflake | " + DayColourName(day));
+            int reached = LastMilestone(best);
+            string milestoneLine = MilestoneLabel(reached > 0 ? reached : MILESTONE_1_CP);
+            UI::SetItemTooltip(snowflakeLine + "\n" +
+            "Bounty: " + tostring(g_bountyCp[day - 1]) + " CP | " +
+            Text::StripFormatCodes(g_bountyHolder[day - 1]) + "\n" +
+            "Best: " + tostring(best) + " CP | " + CpTierLabel(tier) + "\n" +
+            milestoneLine + "\n" +
+            MilestoneSummary(best) + "\n" +
+            g_hints[day - 1]);
+        }
     }
     UI::SetCursorPos(vec2(origin.x, origin.y + 5.0f * tileH + 4.0f * spacing));
     UI::Dummy(vec2(0, 1));
@@ -695,16 +613,15 @@ void RenderDayDetails() {
     int tier = CpTier(best);
     int reached = LastMilestone(best);
     int shownMilestone = reached > 0 ? reached : MILESTONE_1_CP;
-    DetailLine("DAY COLOUR", SnowflakeRevealed(day) ? DayColourName(day) : "Not revealed",
-               DayColour(day));
+    DetailLine("DAY COLOUR", SnowflakeRevealed(day)
+        ? DayColourName(day) + (IsOffDay(day) ? " | rest night" : "")
+        : "Not revealed", DayColour(day));
     DetailLine("MINERAL", MilestoneMineralFor(shownMilestone) + " | " +
                MilestoneColourName(shownMilestone), MilestoneColour(shownMilestone));
     if (IsOffDay(day)) {
         DetailLine("PURSUIT BONUS", PursuitBonusOpen()
             ? "Open now | closes 03:00 CET (02:00 UTC)"
             : "20:00-03:00 CET (19:00-02:00 UTC)", Purple());
-        DetailLine("SNOWFLAKE", SnowflakeRevealed(day)
-            ? DayColourName(day) + " | rest night" : "Not revealed", DayColour(day));
         DetailLine("STREAK", "Protected | no race tonight", Emerald());
     } else {
         DetailLine("BOUNTY", tostring(g_bountyCp[day - 1]) + " CP | " +
@@ -716,8 +633,6 @@ void RenderDayDetails() {
                    " CP | gold " + tostring(GoldTierCp()) + " CP", CpTierColour(tier));
         DetailLine("MILESTONE", MilestoneLabel(shownMilestone) + " | " + MilestoneText(best),
                    MilestoneColour(shownMilestone));
-        DetailLine("SNOWFLAKE", SnowflakeRevealed(day)
-            ? DayColourName(day) + " | rest night" : "Not revealed", DayColour(day));
     }
     if (locked) {
         UI::TextDisabled("This gift opens on December " + tostring(day) + ".");
@@ -904,10 +819,10 @@ void RenderCalendarTab() {
     UI::PushStyleVar(UI::StyleVar::ItemSpacing, vec2(10.0f * UiK(), 6.0f * UiK()));
     if (UI::BeginChild("##goaladventDayDetailsCard", vec2(rightW, 0), UI::ChildFlags::None)) {
         DrawSectionHeader("DAY DETAILS");
-        int gridFlags = UI::WindowFlags::NoScrollbar | UI::WindowFlags::NoScrollWithMouse;
         UI::PushStyleColor(UI::Col::ChildBg, g_palette.containerBg);
-        UI::PushStyleVar(UI::StyleVar::ScrollbarSize, 0.0f);
-        if (UI::BeginChild("##goaladventDayDetailsBody", vec2(0, -46.0f * UiK()), UI::ChildFlags::None, gridFlags)) {
+        UI::PushStyleVar(UI::StyleVar::ScrollbarSize, 6.0f * UiK());
+        if (UI::BeginChild("##goaladventDayDetailsBody", vec2(0, -46.0f * UiK()),
+                           UI::ChildFlags::None, UI::WindowFlags::None)) {
             RenderDayDetails();
         }
         UI::EndChild();
@@ -1031,8 +946,19 @@ float ColW(const string &in sample, float minPx) {
     return measured > floorW ? measured : floorW;
 }
 
+int MyBoardRank() {
+    for (uint i = 0; i < g_boardNames.Length; i++) {
+        bool hasId = i < g_boardAccountIds.Length && g_boardAccountIds[i].Length > 0;
+        if (hasId ? (g_boardAccountIds[i] == AccountId())
+                  : (g_boardNames[i] == LocalName())) return int(i) + 1;
+    }
+    return 0;
+}
+
 void RenderLeaderboardTab() {
-    DrawSectionHeader("LEADERBOARD", tostring(int(g_boardNames.Length)) + " players");
+    int rank = MyBoardRank();
+    DrawSectionHeader("LEADERBOARD", tostring(int(g_boardNames.Length)) + " players" +
+                      (rank > 0 ? " | you #" + tostring(rank) : ""));
     if (g_boardNames.Length == 0) {
         UI::TextDisabled("No entries yet. They appear after the first submitted run.");
         UI::BeginDisabled(g_syncing);
@@ -1046,55 +972,59 @@ void RenderLeaderboardTab() {
     UI::PushStyleColor(UI::Col::TableRowBg, vec4(0.10, 0.10, 0.11, 0.55));
     UI::PushStyleColor(UI::Col::TableRowBgAlt, vec4(0.14, 0.14, 0.15, 0.55));
     UI::PushFontSize(FS_BODY);
-    // The table ends just above the refresh button and scrolls on its own; the
-    // main window refuses the wheel, so without ScrollY the rows below the
-    // window edge were unreachable.
-    if (UI::BeginTable("##goaladventBoardTable", 4, flags, vec2(0, -38.0f * UiK()))) {
+    // The table fills the remaining height of the content child and scrolls on
+    // its own; the main window refuses the wheel, so without ScrollY the rows
+    // below the window edge were unreachable.
+    if (UI::BeginTable("##goaladventBoardTable", 4, flags, vec2(0, 0))) {
         UI::TableSetupColumn("#", UI::TableColumnFlags::WidthFixed, ColW("100", 36.0f));
         UI::TableSetupColumn("PLAYER", UI::TableColumnFlags::WidthStretch);
         UI::TableSetupColumn("POINTS", UI::TableColumnFlags::WidthFixed, ColW("POINTS", 84.0f));
         UI::TableSetupColumn("BOUNTIES", UI::TableColumnFlags::WidthFixed, ColW("BOUNTIES", 88.0f));
+        UI::TableSetupScrollFreeze(0, 1);
         UI::TableHeadersRow();
-        for (uint i = 0; i < g_boardNames.Length; i++) {
-            UI::TableNextRow();
-            bool mine = i < g_boardAccountIds.Length && g_boardAccountIds[i] == AccountId();
-            if (!mine && g_boardNames[i] == LocalName() &&
-                (i >= g_boardAccountIds.Length || g_boardAccountIds[i].Length == 0)) {
-                mine = true;
+        // Only the visible rows are drawn: DrawMpName parses the nickname
+        // character by character, so a few hundred players were real work.
+        UI::ListClipper clipper(int(g_boardNames.Length));
+        while (clipper.Step()) {
+            for (int r = clipper.DisplayStart; r < clipper.DisplayEnd; r++) {
+                uint i = uint(r);
+                UI::TableNextRow();
+                bool mine = i < g_boardAccountIds.Length && g_boardAccountIds[i] == AccountId();
+                if (!mine && g_boardNames[i] == LocalName() &&
+                    (i >= g_boardAccountIds.Length || g_boardAccountIds[i].Length == 0)) {
+                    mine = true;
+                }
+                if (mine) {
+                    UI::TableSetBgColor(UI::TableBgTarget::RowBg0, Tone(Navy()));
+                    UI::TableSetBgColor(UI::TableBgTarget::RowBg1, Tone(Navy()));
+                } else if (i < 3) {
+                    vec4 medal = Bronze();
+                    if (i == 0) medal = Gold();
+                    else if (i == 1) medal = Silver();
+                    UI::TableSetBgColor(UI::TableBgTarget::RowBg0, Tone(medal));
+                    UI::TableSetBgColor(UI::TableBgTarget::RowBg1, Tone(medal));
+                }
+                UI::TableSetColumnIndex(0);
+                if (i < 3) TextTone(i == 0 ? Gold() : (i == 1 ? Silver() : Bronze()), tostring(int(i) + 1));
+                else if (mine) TextTone(IceBlue(), tostring(int(i) + 1));
+                else TextTone(TextMuted(), tostring(int(i) + 1));
+                UI::TableSetColumnIndex(1);
+                DrawMpName(g_boardNames[i], mine ? Gold() : TextMain());
+                if (mine) {
+                    UI::SameLine(0, 6);
+                    TextTone(TextMuted(), "(you)");
+                }
+                UI::SetItemTooltip(Text::StripFormatCodes(g_boardNames[i]));
+                UI::TableSetColumnIndex(2);
+                TextTone(Gold(), tostring(g_boardPoints[i]));
+                UI::TableSetColumnIndex(3);
+                UI::Text(tostring(g_boardBounties[i]));
             }
-            if (mine) {
-                UI::TableSetBgColor(UI::TableBgTarget::RowBg0, Tone(Navy()));
-                UI::TableSetBgColor(UI::TableBgTarget::RowBg1, Tone(Navy()));
-            } else if (i < 3) {
-                vec4 medal = Bronze();
-                if (i == 0) medal = Gold();
-                else if (i == 1) medal = Silver();
-                UI::TableSetBgColor(UI::TableBgTarget::RowBg0, Tone(medal));
-                UI::TableSetBgColor(UI::TableBgTarget::RowBg1, Tone(medal));
-            }
-            UI::TableSetColumnIndex(0);
-            if (i < 3) TextTone(i == 0 ? Gold() : (i == 1 ? Silver() : Bronze()), tostring(int(i) + 1));
-            else if (mine) TextTone(IceBlue(), tostring(int(i) + 1));
-            else TextTone(TextMuted(), tostring(int(i) + 1));
-            UI::TableSetColumnIndex(1);
-            DrawMpName(g_boardNames[i], mine ? Gold() : TextMain());
-            if (mine) {
-                UI::SameLine(0, 6);
-                TextTone(TextMuted(), "(you)");
-            }
-            UI::SetItemTooltip(Text::StripFormatCodes(g_boardNames[i]));
-            UI::TableSetColumnIndex(2);
-            TextTone(Gold(), tostring(g_boardPoints[i]));
-            UI::TableSetColumnIndex(3);
-            UI::Text(tostring(g_boardBounties[i]));
         }
         UI::EndTable();
     }
     UI::PopFontSize();
     UI::PopStyleColor(2);
-    UI::BeginDisabled(g_syncing);
-    if (CenteredButton(Icons::Refresh + " Refresh leaderboard")) SyncNow();
-    UI::EndDisabled();
 }
 
 void RenderFeedTab() {
@@ -1111,44 +1041,46 @@ void RenderFeedTab() {
     UI::PushStyleColor(UI::Col::TableRowBg, vec4(0.10, 0.10, 0.11, 0.55));
     UI::PushStyleColor(UI::Col::TableRowBgAlt, vec4(0.14, 0.14, 0.15, 0.55));
     UI::PushFontSize(FS_BODY);
-    if (UI::BeginTable("##goaladventFeedTable", 2, flags, vec2(0, -38.0f * UiK()))) {
+    if (UI::BeginTable("##goaladventFeedTable", 2, flags, vec2(0, 0))) {
         UI::TableSetupColumn("#", UI::TableColumnFlags::WidthFixed, ColW("100", 36.0f));
         UI::TableSetupColumn("EVENT", UI::TableColumnFlags::WidthStretch);
+        UI::TableSetupScrollFreeze(0, 1);
         UI::TableHeadersRow();
-        for (uint i = 0; i < g_liveFeed.Length; i++) {
-            UI::TableNextRow();
-            bool mine = FeedEventIsMine(g_liveFeed[i]);
-            vec4 evCol = FeedEventColour(g_liveFeed[i]);
+        UI::ListClipper feedClipper(int(g_liveFeed.Length));
+        while (feedClipper.Step()) {
+            for (int r = feedClipper.DisplayStart; r < feedClipper.DisplayEnd; r++) {
+                uint i = uint(r);
+                UI::TableNextRow();
+                bool mine = FeedEventIsMine(g_liveFeed[i]);
+                vec4 evCol = FeedEventColour(g_liveFeed[i]);
 
-            // Same visual language as the leaderboard: Navy for your own rows,
-            // a subtle podium-like tint for the three newest events.
-            if (mine) {
-                UI::TableSetBgColor(UI::TableBgTarget::RowBg0, Tone(Navy()));
-                UI::TableSetBgColor(UI::TableBgTarget::RowBg1, Tone(Navy()));
-            } else if (i < 3) {
-                vec4 rowTint = (i == 0 && evCol.x == IceBlue().x) ? Gold() : evCol;
-                if (i == 1 && rowTint.x == Gold().x && rowTint.y == Gold().y) rowTint = Silver();
-                UI::TableSetBgColor(UI::TableBgTarget::RowBg0, Tone(rowTint));
-                UI::TableSetBgColor(UI::TableBgTarget::RowBg1, Tone(rowTint));
-            }
+                // Same visual language as the leaderboard: Navy for your own rows,
+                // a subtle podium-like tint for the three newest events.
+                if (mine) {
+                    UI::TableSetBgColor(UI::TableBgTarget::RowBg0, Tone(Navy()));
+                    UI::TableSetBgColor(UI::TableBgTarget::RowBg1, Tone(Navy()));
+                } else if (i < 3) {
+                    vec4 rowTint = (i == 0 && evCol.x == IceBlue().x) ? Gold() : evCol;
+                    if (i == 1 && rowTint.x == Gold().x && rowTint.y == Gold().y) rowTint = Silver();
+                    UI::TableSetBgColor(UI::TableBgTarget::RowBg0, Tone(rowTint));
+                    UI::TableSetBgColor(UI::TableBgTarget::RowBg1, Tone(rowTint));
+                }
 
-            UI::TableSetColumnIndex(0);
-            TextTone(mine ? IceBlue() : evCol, tostring(int(i) + 1));
-            UI::TableSetColumnIndex(1);
-            DrawMpName(g_liveFeed[i], mine ? Gold() : TextMain());
-            if (mine) {
-                UI::SameLine(0, 6);
-                TextTone(TextMuted(), "(you)");
+                UI::TableSetColumnIndex(0);
+                TextTone(mine ? IceBlue() : evCol, tostring(int(i) + 1));
+                UI::TableSetColumnIndex(1);
+                DrawMpName(g_liveFeed[i], mine ? Gold() : TextMain());
+                if (mine) {
+                    UI::SameLine(0, 6);
+                    TextTone(TextMuted(), "(you)");
+                }
+                UI::SetItemTooltip(Text::StripFormatCodes(g_liveFeed[i]));
             }
-            UI::SetItemTooltip(Text::StripFormatCodes(g_liveFeed[i]));
         }
         UI::EndTable();
     }
     UI::PopFontSize();
     UI::PopStyleColor(2);
-    UI::BeginDisabled(g_syncing);
-    if (CenteredButton(Icons::Refresh + " Refresh feed")) SyncNow();
-    UI::EndDisabled();
 }
 
 
@@ -1192,7 +1124,7 @@ void RenderBountyTab() {
     UI::PushStyleColor(UI::Col::TableRowBg, vec4(0.10, 0.10, 0.11, 0.55));
     UI::PushStyleColor(UI::Col::TableRowBgAlt, vec4(0.14, 0.14, 0.15, 0.55));
     UI::PushFontSize(FS_BODY);
-    if (UI::BeginTable("##goaladventBountyTable", 4, flags, vec2(0, -38.0f * UiK()))) {
+    if (UI::BeginTable("##goaladventBountyTable", 4, flags, vec2(0, 0))) {
         UI::TableSetupColumn("DAY", UI::TableColumnFlags::WidthFixed, ColW("DAY 25", 68.0f));
         UI::TableSetupColumn("MAP", UI::TableColumnFlags::WidthStretch);
         UI::TableSetupColumn("RECORD", UI::TableColumnFlags::WidthFixed, ColW("000 CP | 50+", 80.0f));
@@ -1205,7 +1137,7 @@ void RenderBountyTab() {
                 UI::TableSetBgColor(UI::TableBgTarget::RowBg1, Tone(Gold()));
             }
             UI::TableSetColumnIndex(0);
-            TextTone(IsOffDay(day) ? Purple() : (g_opened[day - 1] ? Emerald() : TextMain()),
+            TextTone(IsOffDay(day) ? Purple() : (DayDone(day) ? Emerald() : TextMain()),
                      "DAY " + tostring(day));
             UI::TableSetColumnIndex(1);
             // The MAP column shows the day's name, never the raw map name.
@@ -1248,30 +1180,34 @@ void RenderBountyTab() {
     }
     UI::PopFontSize();
     UI::PopStyleColor(2);
-    UI::BeginDisabled(g_syncing);
-    if (CenteredButton(Icons::Refresh + " Refresh bounties")) SyncNow();
-    UI::EndDisabled();
-}
-
-void DrawManiaPlanetMark(UI::DrawList@ dl, vec2 center, float radius, float alpha) {
-    dl.AddCircleFilled(center, radius, vec4(0.10, 0.48, 0.82, alpha), 24);
-    vec4 white = vec4(1.0, 1.0, 1.0, alpha);
-    float w = radius * 0.62f;
-    float h = radius * 0.50f;
-    float t = radius * 0.13f;
-    dl.AddRectFilled(vec4(center.x - w, center.y - h, t, h * 1.6f), white, t * 0.4f);
-    dl.AddRectFilled(vec4(center.x + w - t, center.y - h, t, h * 1.6f), white, t * 0.4f);
-    dl.AddTriangle(vec2(center.x - w, center.y - h),
-                   vec2(center.x, center.y + h * 0.45f),
-                   vec2(center.x - w + t * 2.2f, center.y - h), white);
-    dl.AddTriangle(vec2(center.x + w, center.y - h),
-                   vec2(center.x, center.y + h * 0.45f),
-                   vec2(center.x + w - t * 2.2f, center.y - h), white);
 }
 
 // ---------------------------------------------------------------------------
 // Workspace & Dashboard (no footer, full height, glass buttons)
 // ---------------------------------------------------------------------------
+float FooterHeight() { return 30.0f * UiK(); }
+
+string Ellipsize(const string &in s, float maxW) {
+    if (UI::MeasureString(s, null, FS_LABEL).x <= maxW) return s;
+    int lo = 0, hi = int(s.Length);
+    while (lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        if (UI::MeasureString(s.SubStr(0, mid) + "...", null, FS_LABEL).x <= maxW) lo = mid;
+        else hi = mid - 1;
+    }
+    return s.SubStr(0, lo) + "...";
+}
+
+void RenderFooter() {
+    string text = g_syncing ? "Syncing with server..."
+                            : (g_status.Length > 0 ? g_status : "Ready");
+    UI::PushFontSize(FS_LABEL);
+    TextTone(g_syncing ? Gold() : TextMuted(),
+             Ellipsize(text, UI::GetContentRegionAvail().x));
+    UI::PopFontSize();
+    if (UI::IsItemHovered()) UI::SetItemTooltip(text);
+}
+
 void RenderWorkspace() {
     UI::PushStyleColor(UI::Col::ChildBg, g_palette.containerBg);
     // Zero the workspace child padding: PushDashboardStyle() sets 14 px on
@@ -1322,7 +1258,6 @@ void RenderWorkspace() {
             float tw = TabButtonWidth(tabNames[i]) + extra;
             if (UI::Button(tabNames[i] + "##tab" + tostring(i), vec2(tw, tabH))) {
                 g_activeTab = i;
-                g_confirmReset = false;
             }
             UI::PopStyleColor(5);
         }
@@ -1332,7 +1267,7 @@ void RenderWorkspace() {
         if (availRight >= syncW + TabSyncGap()) {
             UI::SameLine(0, TabSyncGap());
             UI::BeginDisabled(g_syncing);
-            if (GlassButton(Icons::Refresh + "##topSync", vec2(syncW, tabH))) {
+             if (GlassButton((g_syncing ? "..." : Icons::Refresh) + "##topSync", vec2(syncW, tabH))) {
                 SyncNow();
             }
             UI::SetItemTooltip("Sync with server now");
@@ -1343,11 +1278,15 @@ void RenderWorkspace() {
         UI::PopFontSize();
 
         UI::Dummy(vec2(0, 4.0f * UiK()));
-
-        if (g_activeTab == 0) RenderCalendarTab();
-        else if (g_activeTab == 1) RenderLeaderboardTab();
-        else if (g_activeTab == 2) RenderFeedTab();
-        else if (g_activeTab == 3) RenderBountyTab();
+        if (UI::BeginChild("##goaladventContent", vec2(0, -FooterHeight()),
+                           UI::ChildFlags::None, wsFlags)) {
+            if (g_activeTab == 0) RenderCalendarTab();
+            else if (g_activeTab == 1) RenderLeaderboardTab();
+            else if (g_activeTab == 2) RenderFeedTab();
+            else if (g_activeTab == 3) RenderBountyTab();
+        }
+        UI::EndChild();
+        RenderFooter();
     }
     UI::EndChild();
     UI::PopStyleVar(2);
@@ -1357,6 +1296,11 @@ void RenderWorkspace() {
 void RenderDashboard() {
     ApplyUiScale();
     RefreshPalette();
+    if (!g_selectedInit) {
+        int t = CurrentEventDayUtc();
+        if (t >= 1 && t <= DAY_COUNT) g_selectedDay = t;
+        g_selectedInit = true;
+    }
 
     // Resizable on every tab. The size only seeds the first layout (ImGui keeps
     // whatever the player picks afterwards), and the grid, the tables and the
@@ -1485,32 +1429,39 @@ void RenderGoalHuntHud() {
     UI::PushStyleColor(UI::Col::WindowBg, g_palette.windowBg);
     if (UI::Begin("##goaladventGoalHuntHud", flags)) {
         UI::PushFontSize(FS_BODY);
+        bool prem = IsPremiereDay(day);
         TextTone(TextMain(), Icons::FlagCheckered + " #" + tostring(day) + " GOAL HUNT");
-        if (IsPremiereDay(day)) TextTone(Gold(), "Premiere | x2 points");
-        else UI::TextDisabled("Catch-up | x1 points");
-        if (InWarmupGate()) UI::TextDisabled("Warmup | checkpoints count");
-        if (g_bucketDate.Length > 0) {
-            UI::TextDisabled("Bucket " + g_bucketDate + " | rolls " +
-                             tostring(DAY_ROLLOVER_HOUR_UTC) + ":00 UTC");
-        }
-        string mapCp = MapCpStatus();
-        if (mapCp.Length > 0) UI::Text(mapCp);
+        UI::SameLine(0, 8.0f * UiK());
+        TextTone(prem ? Gold() : TextMuted(), prem ? "x2" : "x1");
+
         int dayCp = ClampCp(g_sessionCp);
         int reached = LastMilestone(dayCp);
-        TextTone(Emerald(), "Day " + tostring(g_activeDay) + " | CP " + tostring(dayCp) +
-                 " | reached " + tostring(reached) + " CP");
-        if (reached > 0) TextTone(MilestoneColour(reached), MilestoneLabel(reached));
-        TextTone(TextMain(), MilestoneText(dayCp));
-        UI::ProgressBar(MilestoneProgress(dayCp), vec2(220.0f * UiK(), 6.0f * UiK()), "");
-        UI::Text("Goal " + tostring(GOAL_CP) + " CP | run " + tostring(g_runCp) +
-                 " CP | day total " + tostring(dayCp) + " CP");
+        UI::ProgressBar(MilestoneProgress(dayCp), vec2(220.0f * UiK(), 20.0f * UiK()),
+                        tostring(dayCp) + " CP" +
+                        (reached > 0 ? " | " + MilestoneLabel(reached) : ""));
+
+        string mapCp = MapCpStatus();
+        if (mapCp.Length > 0) UI::Text(mapCp);
         UI::Text("Bounty " + tostring(g_bountyCp[day - 1]) + " CP | " +
                  Text::StripFormatCodes(g_bountyHolder[day - 1]));
         int best = BestCp(day);
         int tier = CpTier(best);
-        TextTone(CpTierColour(tier),
-                 "Best " + tostring(best) + " CP | " + CpTierLabel(tier));
+        TextTone(CpTierColour(tier), "Best " + tostring(best) + " CP | " + CpTierLabel(tier));
         UI::PopFontSize();
+
+        // Everything that used to be a permanent line lives in one tooltip so
+        // the panel stays readable while driving.
+        vec2 wp = UI::GetWindowPos();
+        vec2 wsz = UI::GetWindowSize();
+        if (UI::IsMouseHoveringRect(wp, wp + wsz)) {
+            string more = "Goal " + tostring(GOAL_CP) + " CP | run " + tostring(g_runCp) +
+                          " CP | day total " + tostring(dayCp) + " CP\n" +
+                          MilestoneText(dayCp);
+            if (InWarmupGate()) more += "\nWarmup | checkpoints count";
+            if (g_bucketDate.Length > 0) more += "\nBucket " + g_bucketDate +
+                                                " | rolls " + tostring(DAY_ROLLOVER_HOUR_UTC) + ":00 UTC";
+            UI::SetTooltip(more);
+        }
     }
     UI::End();
     UI::PopStyleColor();

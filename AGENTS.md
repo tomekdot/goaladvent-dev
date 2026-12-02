@@ -29,8 +29,9 @@ editing code. The broader workspace rules also apply:
 - AngelScript 1.29 rejects `&inout` on primitives (e.g. `bool`); use plain
   `bool&` for an in/out reference parameter. This broke the whole compile in
   `DrawMpSpan()` once.
-- Top bar uses 16 px title / 13 px tagline; footer uses 14 px text. Footer
-  reserve is 30 px (`vec2(..., -30)`) so it sits low without a tall empty band.
+- Top bar uses 16 px title / 13 px tagline; the footer uses 13 px text. Footer
+  reserve is `FooterHeight()` = 30 px, subtracted from the tab content child so
+  the status line sits low without a tall empty band.
 - New maps are learned automatically: the plugin sends `mapUid` with every
   submit, the worker stores it in D1 `map_days` and returns it as `mapDays` in
   `/state`. Detection order: override -> server mapDays -> local UID setting ->
@@ -125,7 +126,12 @@ editing code. The broader workspace rules also apply:
   deliberately no startup banner; banners are only for in-game Goal Hunt events.
 - The in-race HUD (`RenderGoalHuntHud()`) is opt-in: `S_ShowHud` defaults to
   `false`, and the function returns before `UI::Begin()` when it is off or on a
-  local server. The dashboard carries the same numbers.
+  local server. The dashboard carries the same numbers. While driving it stays
+  to one title row (`#N GOAL HUNT` + `x1`/`x2`), one 20 px progress bar with
+  `dayCp CP | milestone` inside, the map CP status, the bounty line and the
+  best/tier. Goal, run CP, day total, the milestone ladder, warmup and bucket
+  live in a tooltip shown while the mouse is over the window
+  (`UI::IsMouseHoveringRect`); twelve permanent lines were unreadable in a run.
 - Reward feedback is a plain `ShowBanner()` toast. There is no gift-opening
   overlay: the earlier animation did not add information. A completed tile
   shows `DONE | bronze/silver/gold` in its caption and the matching border;
@@ -163,14 +169,40 @@ editing code. The broader workspace rules also apply:
   `SetNextWindowSizeConstraints` uses 96% width / 94% height as the maximum, so
   a window saved larger in an earlier session is clamped as well. The four tabs
   share the leftover width evenly (`extra` in `RenderWorkspace`) and the sync
-  icon lands on the right edge instead of being pushed out. Leaderboard and
-  live feed tables use `TableFlags::ScrollY` with `vec2(0, -38 * UiK())` so
-  every row is reachable - the main window still refuses the mouse wheel, so a
-  table without `ScrollY` makes its lower rows unreachable. Fixed columns use
-  `ColW()`, which keeps the designed minimum but grows to the measured header
-  or value (`BOUNTIES`, `000 CP | 50+`) instead of clipping it. A tile caption
-  degrades `02 | DONE | gold` -> `02 | DONE` -> `02` by measured width; the
-  tier name stays in the tooltip.
+  icon lands on the right edge instead of being pushed out. Tab content lives
+  in the `##goaladventContent` child, whose height reserves the footer
+  (`FooterHeight()` = 30 px), so tables take `vec2(0, 0)` and fill that child.
+  They keep `TableFlags::ScrollY` - the main window still refuses the mouse
+  wheel, so a table without `ScrollY` makes its lower rows unreachable. Fixed
+  columns use `ColW()`, which keeps the designed minimum but grows to the
+  measured header or value (`BOUNTIES`, `000 CP | 50+`) instead of clipping it.
+  A tile caption degrades `02 | DONE | gold` -> `02 | DONE` -> `02` by measured
+  width; the tier name stays in the tooltip.
+- `ApplyUiScale()` caches the scale once per frame (`g_uiScale`/`g_uiK`):
+  `UiScale()`/`UiK()` are plain getters, so a few hundred `UiK()` calls per
+  frame no longer read settings and `Display::GetWidth/Height`. Every render
+  entry point (`RenderDashboard`, `RenderBanner`, `RenderGoalHuntHud`) calls it
+  before drawing geometry.
+- Tile tooltips are built only under `UI::IsItemHovered()`. Building 25
+  snowflake/milestone strings per frame was pure waste - at most one tile is
+  hovered.
+- The calendar selects `CurrentEventDayUtc()` on the first frame
+  (`g_selectedInit`) and marks that tile with a 3 px `IceBlue()` bar. The
+  dashboard opens on today, not on day 1.
+- Leaderboard and feed tables freeze the header row (`TableSetupScrollFreeze(0, 1)`)
+  and draw only visible rows with `UI::ListClipper`; `DrawMpName()` parses the
+  nickname character by character, so a long board was real per-frame work.
+  Every clipped row must stay the same height.
+- The footer (`RenderFooter()`) is the only place `g_status` is shown: it
+  prints `Syncing with server...` while a sync runs, else the last status or
+  `Ready`, ellipsized to the window width with the full text in a tooltip. The
+  per-tab Refresh buttons were removed to give the tables that 30 px back;
+  empty states keep their Refresh button.
+- The Bounties tab colours a day green from `DayDone(day)`, not
+  `g_opened[day - 1]`: `/state` raises a mirrored best without flipping the
+  local opened flag. The day-details pane carries a single `DAY COLOUR` row
+  (`DayColourName(day)` + `| rest night` on off days) and no separate
+  `SNOWFLAKE` row, and its body scrolls with a 6 px scrollbar.
 - `TextMuted()` is deliberately 40% brighter than the raw palette value so
   labels, hints and footer text stay readable. Adjust there, not in `Theme.as`.
 - `Transparent Glass` uses neutral backgrounds (R == G == B). Intermediate
@@ -418,7 +450,9 @@ Grep it before using a new API. Absent in this build: `I2S`, `UI::TextColored`,
   `GetContentRegionAvail()`; do not use `SameLine()` for the 5x5 grid (it leaves
   an unused strip after column five). Draw the icon and status with `AddText()`
   at the measured centre so a short glyph stays aligned with a wider label.
-- Panel refresh buttons are centred (`CenteredButton`, FS_BODY); day action
+- Empty-state refresh buttons are centred (`CenteredButton`, FS_BODY); a list
+  tab with rows has no bottom button (the footer shows the sync status and the
+  tab bar carries the sync icon). Day action
   buttons size to their measured label (`FitLabel` / `FitLabel3`, which has a
   third stub fallback for narrow windows). The day bar keeps the title on the
   left and reserves up to 70% of the row for the button, with a 6 px inset at
