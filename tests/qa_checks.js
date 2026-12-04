@@ -377,8 +377,16 @@ check('milestone minerals shown', /g_milestoneMinerals/.test(cfg) &&
 check('debug has backup and reset buttons', /Backup save/.test(src['Debug.as']) &&
   /Reset data/.test(src['Debug.as']) && /void BackupProgress\(/.test(cal) &&
   /void ResetAllData\(/.test(cal));
-check('snowflake uses fixed day colour', /icon == Icons::SnowflakeO/.test(uias) &&
+check('snowflake uses fixed day colour', /icon == Icons::Trophy \? Gold\(\) : DayColour\(day\)/.test(uias) &&
   /DayColour\(day\)/.test(uias) && /array<vec4> g_dayColoursRgb/.test(cfg));
+check('only the snowflake carries the day colour',
+  /vec4 iconCol = icon == Icons::Trophy \? Gold\(\) : DayColour\(day\);/.test(uias) &&
+  /vec4 edgeCol = g_palette\.tileEdge;/.test(uias) &&
+  /vec4 textCol = \(IsOffDay\(day\) \|\| lockedDay\) \? TextMuted\(\) : TextMain\(\);/.test(uias) &&
+  !/dayColour\)\) textCol|MixCol\(TextMain\(\), accent/.test(uias));
+check('every day tile uses the snowflake marker',
+  /if \(day == DAY_COUNT\) return Icons::Trophy;[\s\S]{0,200}return Icons::SnowflakeO;/.test(uias) &&
+  !/return Icons::Star;|return Icons::CheckCircle;|return Icons::FlagCheckered;/.test(uias));
 check('server locks day colour on first 15 CP', /CREATE TABLE IF NOT EXISTS day_colours/.test(worker) &&
   /INSERT OR IGNORE INTO day_colours/.test(worker) && /colourIndex/.test(worker));
 check('no moon indicators in UI', !/Icons::MoonO|MoonPhaseName|MoonIlluminationPct|"MOON"/.test(uias));

@@ -342,12 +342,10 @@ vec4 DayAccent(int day) {
 }
 
 string DayTileIcon(int day) {
+    // One marker for every day: the snowflake. Colour is the only thing that
+    // varies between tiles (DayColour), so the grid stays uniform. The finale
+    // keeps the trophy as the end-of-event marker.
     if (day == DAY_COUNT) return Icons::Trophy;
-    if (IsOffDay(day)) return Icons::SnowflakeO;
-    if (IsPremiereDay(day)) return Icons::Star;
-    if (DayDone(day)) return Icons::CheckCircle;
-    if (DayPlayableNow(day)) return Icons::FlagCheckered;
-    // SnowflakeO is verified in this build and was already used in banners.
     return Icons::SnowflakeO;
 }
 
@@ -376,11 +374,12 @@ string DayTileStatus(int day, float _tileW) {
 
 bool DrawCenteredDayTile(int day, const string &in icon, const string &in label,
                          const string &in statusLine, vec4 bgCol, vec4 _textCol,
-                         vec4 accent, bool isSelected, bool isToday, int cpTier,
+                         bool isSelected, bool isToday, int cpTier,
                          float tileW, float tileH) {
     if (S_TraditionalTiles) {
         vec4 tint = MixCol(vec4(bgCol.x, bgCol.y, bgCol.z, 1.0f),
-                           vec4(accent.x, accent.y, accent.z, 1.0f), 0.85f);
+                           vec4(g_palette.tileEdge.x, g_palette.tileEdge.y,
+                                g_palette.tileEdge.z, 1.0f), 0.85f);
         bgCol = vec4(tint.x, tint.y, tint.z, 0.30f);
     }
     // The border still marks a completed day; the tile surface stays light.
@@ -389,8 +388,7 @@ bool DrawCenteredDayTile(int day, const string &in icon, const string &in label,
     UI::PushStyleVar(UI::StyleVar::FrameBorderSize,
                      isSelected ? 2.0f : (cpTier > 0 || completed ? 2.0f : 1.0f));
     UI::PushStyleVar(UI::StyleVar::FrameRounding, 0.0f);
-    vec4 edgeCol = S_TraditionalTiles ? MixCol(g_palette.tileEdge, accent, 0.65f)
-                                      : g_palette.tileEdge;
+    vec4 edgeCol = g_palette.tileEdge;
     // Selection border is enough; no corner badges are drawn over the tiles.
     vec4 borderCol = isSelected
         ? vec4(1.0f, 1.0f, 1.0f, 0.95f)
@@ -426,11 +424,9 @@ bool DrawCenteredDayTile(int day, const string &in icon, const string &in label,
 
     vec2 iconSize = UI::MeasureString(icon, null, FS_TITLE);
     float glassH = r.w - barH;
-    // The snowflake marker uses the fixed per-day colour from Config.as, so a
-    // given day always has the same colour regardless of run or theme state.
-    vec4 iconCol = icon == Icons::SnowflakeO
-        ? DayColour(day)
-        : MixCol(accent, vec4(1.0f, 1.0f, 1.0f, 1.0f), 0.25f);
+    // Only the snowflake carries the day colour. Everything else on the tile is
+    // neutral, so a glance compares 25 identical tiles and 25 coloured glyphs.
+    vec4 iconCol = icon == Icons::Trophy ? Gold() : DayColour(day);
     dl.AddText(vec2(cx - iconSize.x * 0.5f, r.y + (glassH - iconSize.y) * 0.5f),
                iconCol, icon, null, FS_TITLE);
     if (isToday) {
@@ -481,29 +477,23 @@ void RenderDayGrid() {
         UI::SetCursorPos(vec2(gridX + col * (tileW + spacing),
                               origin.y + row * (tileH + spacing)));
 
-        vec4 accent = DayAccent(day);
+        // No day-colour tint on the tile itself: text is neutral, only the
+        // snowflake glyph in the centre carries the day colour.
         bool lockedDay = !IsOffDay(day) && !DayUnlocked(day);
-        if (lockedDay) {
-            accent = vec4(g_palette.textMuted.x, g_palette.textMuted.y,
-                          g_palette.textMuted.z, 0.35f);
-        }
-        vec4 textCol = MixCol(TextMain(), accent, 0.35f);
-        if (IsOffDay(day) || lockedDay) textCol = MixCol(textCol, TextMuted(), 0.35f);
+        vec4 textCol = (IsOffDay(day) || lockedDay) ? TextMuted() : TextMain();
         string statusLine = DayTileStatus(day, tileW);
         vec4 bg = (day == g_selectedDay) ? TileSelectedBg() : TileBg();
         int best = BestCp(day);
         int tier = CpTier(best);
         if (DrawCenteredDayTile(day, DayTileIcon(day), DayTileShort(day), statusLine,
-                                bg, textCol, accent, day == g_selectedDay,
+                                bg, textCol, day == g_selectedDay,
                                 day == today && today > 0, tier, tileW, tileH)) {
             g_selectedDay = day;
         }
         if (UI::IsItemHovered()) {
             string snowflakeLine = !SnowflakeRevealed(day)
                 ? "Snowflake ??? | not revealed"
-                : (S_ShowSnowflakeToken
-                    ? "Snowflake " + DayColourToken(day) + " | " + DayColourName(day)
-                    : "Snowflake | " + DayColourName(day));
+                : "Snowflake " + DayColourToken(day) + " | " + DayColourName(day);
             int reached = LastMilestone(best);
             string milestoneLine = MilestoneLabel(reached > 0 ? reached : MILESTONE_1_CP);
             UI::SetItemTooltip(snowflakeLine + "\n" +

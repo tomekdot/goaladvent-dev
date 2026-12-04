@@ -237,8 +237,13 @@ editing code. The broader workspace rules also apply:
   Galaxy is the default and keeps the original grey tiles; the grey active-tab
   look is unchanged. Tabs read their
   colours from `g_palette.tab*`; there are no white hardcoded tab colours.
-  Calendar tiles carry **no corner checkmarks or tier dots** - the centre
-  icon, the `DONE` caption and the border colour carry that state.
+  Calendar tiles carry **no corner checkmarks or tier dots**, and every day
+  uses the same centre icon: a snowflake in `DayColour(day)` (the finale keeps
+  the trophy). Only that glyph carries the day colour - the tile background,
+  the border and the caption are neutral, so 25 tiles differ by one snowflake
+  and by the `DONE`/`x2`/`REST` caption, never by a whole-tile tint. A day's
+  colour appears once `SnowflakeRevealed(day)` is true, i.e. on unlock.
+  The border colour still marks a completed day and run tier.
 - The Bounties table's MAP column shows the day name (never the raw map name)
   with a snowflake in that day's colour; its tooltip carries the colour token.
 - Release workflow pins `ubuntu-24.04` and `actions/checkout@v6` (Node 24).
