@@ -18,7 +18,7 @@ jobs:
           fetch-depth: 0
 
       - name: Build goaladvent-dev.op
-        run: zip -r goaladvent-dev.op info.toml README.md src
+        run: zip -r goaladvent-dev.op info.toml README.md src docs
 
       - name: Publish release
         env:

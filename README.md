@@ -6,7 +6,9 @@ A 25-day Christmas **Goal Hunt** advent for ManiaPlanet 4. Collect checkpoints o
 
 Everything (code, comments, UI strings, docs) is in English. Full technical reference: [DOCS.md](DOCS.md).
 
-**Contents:** [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Scoring](#-scoring) · [Features](#-features) · [Themes](#-themes) · [Settings](#️-settings) · [Map detection](#-map-detection) · [Sync modes](#-sync-modes) · [Admin & debugging](#-admin--debugging) · [QA](#-release-qa) · [Troubleshooting](#-troubleshooting) · [Source layout](#-source-layout) · [Notes](#-notes)
+![GoalAdvent 2026 dashboard](docs/screenshot.webp)
+
+**Contents:** [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Scoring](#-scoring) · [Features](#-features) · [Themes](#-themes) · [Settings](#️-settings) · [Map detection](#-map-detection) · [Sync modes](#-sync-modes) · [Admin & debugging](#-admin--debugging) · [QA](#-release-qa) · [Changelog](#-changelog) · [Troubleshooting](#-troubleshooting) · [Source layout](#-source-layout) · [Notes](#-notes)
 
 ---
 
@@ -231,10 +233,54 @@ The result is written to `tests/qa-result.json`. With the debug overlay on, the 
 
 ---
 
+## 📜 Changelog
+
+Every release is a dev build. Tags match `info.toml` exactly and the package `goaladvent-dev.op` is rebuilt by CI on each `v*` tag.
+
+### 1.0.6-dev - 2026-12-04
+
+- The day status next to the title is a tinted capsule instead of a bare word.
+- Tile captions follow the state (`DONE` emerald, `REST` purple, `x2`/`FINAL` gold); the snowflake keeps the day colour.
+- The footer carries a state dot, the ellipsized status and the player count plus build version on the right.
+
+### 1.0.5-dev - 2026-12-04
+
+- The tab row is one segmented control: transparent borders, a soft tinted fill and a 2 px accent bar on the active tab, one hairline under the row.
+- The sync action is a labelled `SYNC` pill (`...` while busy) instead of a lone circular-arrow glyph.
+- A completed tile says plain `DONE`; the border colour carries the tier.
+- Reward feedback uses a single channel: `ShowBanner()` no longer also fires an Openplanet toast, so events are not announced twice.
+
+### 1.0.4-dev - 2026-12-04
+
+- Calendar tiles are neutral (background, border, caption) and every day draws the same snowflake in `DayColour(day)`; the finale keeps the trophy. A day's colour appears on unlock.
+- Completion and run tier stay readable through the border and the `DONE` caption.
+
+### 1.0.3-dev - 2026-12-04
+
+- Log cleanup: expected server answers (403 day-not-open, 400 rejected run, 429 cooldown, failed poll) are warnings, not errors; one `DebugLog()` ring with `(xN)` collapsing and `print` only with the debug overlay.
+- `ApiErrorReason()` is self-contained, and the debug panel's `g_confirmReset` state is declared again (it broke the whole compile).
+- Save guard: an unreadable or newer save is copied to `GoalmasAdvent.preserved.json` before anything is written; the schema version is the named `SAVE_SCHEMA_VERSION` constant and keys are append-only since 1.0.0.
+
+### 1.0.2-dev - 2026-12-02
+
+- Performance: the UI scale is computed once per frame (`g_uiScale`/`g_uiK`), long leaderboard and feed tables draw only visible rows with `UI::ListClipper`, and the in-race HUD is compacted to one title row, one progress bar and the bounty line.
+- Tile tooltips are built only while a tile is hovered.
+
+### 1.0.1-dev - 2026-12-01
+
+- `/submit` gained a realism floor: the client sends the run duration as `timeMs` and the worker rejects a payload whose CP count exceeds one checkpoint per second.
+- Deployment notes cover a WAF per-IP rate limit in front of the worker.
+
+### 1.0.0-dev - 2026-12-01
+
+- First public dev release: 25-day Goal Hunt calendar, server-clock day gating, shared leaderboard, daily bounty, badges, milestones, three themes, offline / shared-folder / HTTP sync and the admin reset route.
+
+---
+
 ## 📝 Notes
 
 - The local JSON file is authoritative; the worker is a shared mirror.
 - `Update(float dt)` receives milliseconds; timers use seconds.
 - CP counting uses a monotonic per-run counter over `CTrackManiaPlayer.ScriptAPI.CurRace.Checkpoints`, with lap and trigger identity for later laps, accumulated for the whole 02:00 UTC bucket. Milestones are display-only.
 - Cloudflare's free tier handles ~30 concurrent players with a large margin.
-- Release notes and changelog are generated automatically on each `v*` tag: <https://github.com/tomekdot/goaladvent-dev/releases>
+- Release notes are generated from the commit subjects on each `v*` tag; the curated, player-facing list lives in [Changelog](#-changelog): <https://github.com/tomekdot/goaladvent-dev/releases>
