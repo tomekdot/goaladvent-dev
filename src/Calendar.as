@@ -476,7 +476,25 @@ void LoadProgress() {
     if (!IO::FileExists(SAVE_FILE)) return;
 
     Json::Value@ root = Json::FromFile(SAVE_FILE);
-    if (root is null || root.GetType() != Json::Type::Object) return;
+    if (root is null || root.GetType() != Json::Type::Object) {
+        // Keep the bytes: SaveProgress() copies the file aside before writing a
+        // fresh one, so a corrupt or foreign file is never silently destroyed.
+        g_saveUnreadable = true;
+        DebugWarn("save", "could not parse " + SAVE_FILE + " | preserving it");
+        return;
+    }
+    if (root.HasKey("version")) {
+        Json::Value@ versionValue = root["version"];
+        if (versionValue !is null && versionValue.GetType() == Json::Type::Number &&
+            int(versionValue) > SAVE_SCHEMA_VERSION) {
+            // A newer build wrote this file. Loading the known keys is safe, but
+            // saving would drop the fields this build does not understand.
+            g_saveNewer = true;
+            g_status = "Save file is from a newer plugin version | update the plugin.";
+            DebugWarn("save", "schema " + tostring(int(versionValue)) + " > " +
+                              tostring(SAVE_SCHEMA_VERSION) + " | read-only this session");
+        }
+    }
 
     if (root.HasKey("accountId")) g_cachedAccountId = string(root["accountId"]);
     if (root.HasKey("bounties")) g_bountiesWon = int(root["bounties"]);
@@ -549,8 +567,17 @@ void SaveProgress() {
     // 0 - the mock season must never reach the disk, including on unload.
     if (g_previewActive || S_QaPreview > 0) return;
     if (IO::FileExists(QA_CLEAN_MARKER)) return;   // reset in progress
+    // A file this build cannot read or that a newer build wrote: copy it aside
+    // once, then continue. Losing the only copy of a season is worse than
+    // writing a readable one next to it.
+    if (g_saveUnreadable || g_saveNewer) {
+        if (IO::FileExists(SAVE_FILE)) IO::Copy(SAVE_FILE, SAVE_PRESERVED_FILE);
+        g_status = "Old save kept as " + SAVE_PRESERVED_FILE;
+        g_saveUnreadable = false;
+        g_saveNewer = false;
+    }
     Json::Value@ root = Json::Object();
-    root["version"] = 2;
+    root["version"] = SAVE_SCHEMA_VERSION;
     root["accountId"] = AccountId();
     root["bounties"] = g_bountiesWon;
     root["resetEpoch"] = g_resetEpoch;

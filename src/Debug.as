@@ -3,6 +3,9 @@
 
 bool g_showDebug = false;
 string g_copyStatus = "";
+// Two-click guard for the destructive Reset data button. Not dead state: the
+// debug panel reads and writes it on every frame it is open.
+bool g_confirmReset = false;
 
 // Rolling log history for the admin panel and support reports. It is capped and
 // de-duplicated: a retry loop or a dead endpoint must not flood the panel or
@@ -45,10 +48,15 @@ void DebugWarn(const string &in source, const string &in detail) {
 
 // The worker answers JSON failures as { ok: false, error: "unrealistic" }. A log
 // line that only says "HTTP 400" hides the reason, so pull it out when present.
+// Deliberately self-contained: Debug.as must not depend on a helper declared in
+// a later file, AngelScript resolves symbols in compile order.
 string ApiErrorReason(const string &in body) {
     Json::Value@ root = Json::Parse(body);
     if (root is null || root.GetType() != Json::Type::Object) return "no reason";
-    string reason = JsonStrOr(root, "error", "");
+    if (!root.HasKey("error")) return "no reason";
+    Json::Value@ value = root["error"];
+    if (value is null || value.GetType() != Json::Type::String) return "no reason";
+    string reason = string(value);
     return reason.Length > 0 ? reason : "no reason";
 }
 

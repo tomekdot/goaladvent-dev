@@ -463,7 +463,8 @@ check('log separates errors from expected rejections',
   /void DebugWarn\(const string &in source, const string &in detail\) \{[\s\S]*?DebugLog\("WARN"/.test(dbg) &&
   /void DebugError\(const string &in source, const string &in detail\) \{[\s\S]*?DebugLog\("ERR"/.test(dbg));
 check('server refusal reason is logged', /string ApiErrorReason\(const string &in body\)/.test(dbg) &&
-  /JsonStrOr\(root, "error", ""\)/.test(dbg) && /ApiErrorReason\(req\.String\(\)\)/.test(hunt) &&
+  /if \(!root\.HasKey\("error"\)\) return "no reason";/.test(dbg) &&
+  /ApiErrorReason\(req\.String\(\)\)/.test(hunt) &&
   /string RejectText\(const string &in reason\)/.test(hunt) &&
   /"Run rejected \| " \+ RejectText\(reason\)/.test(hunt));
 check('rejected runs are not retried', /else if \(code == 400\) \{/.test(hunt) &&
@@ -471,6 +472,29 @@ check('rejected runs are not retried', /else if \(code == 400\) \{/.test(hunt) &
   !/else if \(code == 400\) \{[\s\S]{0,600}QueueSubmitRetry\(\)/.test(hunt) &&
   /else if \(code == 429\) \{[\s\S]{0,400}QueueSubmitRetry\(\)/.test(hunt));
 check('state line counts log entries', /" log=" \+ tostring\(g_debugLog\.Length\)/.test(dbg));
+
+// --- save compatibility ----------------------------------------------------
+// The save file is the player's whole season. Its keys are append-only since
+// 1.0.0: a key that was written then must still be written and still be read.
+const SAVE_KEYS_1_0_0 = ['version', 'accountId', 'bounties', 'resetEpoch', 'dayCpBucket',
+  'dayCp', 'opened', 'bests', 'points', 'bountyCp', 'bountyHolder', 'bountyHolderId',
+  'bountyClaimed', 'dayColourIndex', 'badges'];
+const saveFn = (src['Calendar.as'].match(/void SaveProgress\(\) \{[\s\S]*?\n\}/) || [''])[0];
+const loadFn = (src['Calendar.as'].match(/void LoadProgress\(\) \{[\s\S]*?\n\}/) || [''])[0];
+const written = new Set([...saveFn.matchAll(/root\["(\w+)"\]/g)].map((m) => m[1]));
+const read = new Set([...loadFn.matchAll(/(?:root\["(\w+)"\]|HasKey\("(\w+)"\)|LoadArray\w+\(root, "(\w+)")/g)]
+  .map((m) => m[1] || m[2] || m[3]));
+const missingWrite = SAVE_KEYS_1_0_0.filter((k) => !written.has(k));
+const missingRead = SAVE_KEYS_1_0_0.filter((k) => !read.has(k));
+check('save keys from 1.0.0 are still written and read',
+  missingWrite.length === 0 && missingRead.length === 0,
+  'unwritten: ' + (missingWrite.join(',') || 'none') + ' | unread: ' + (missingRead.join(',') || 'none'));
+check('save schema version is a named constant', /const int SAVE_SCHEMA_VERSION = \d+;/.test(src['Config.as']) &&
+  /root\["version"\] = SAVE_SCHEMA_VERSION;/.test(saveFn));
+check('unreadable or newer save is preserved, not overwritten',
+  /g_saveUnreadable = true;/.test(loadFn) && /g_saveNewer = true;/.test(loadFn) &&
+  /IO::Copy\(SAVE_FILE, SAVE_PRESERVED_FILE\);/.test(saveFn));
+check('load tolerates every array length', /for \(uint i = 0; i < target\.Length && i < arr\.Length; i\+\+\)/.test(src['Calendar.as']));
 check('server colour lock is untouched', /INSERT OR IGNORE INTO day_colours/.test(worker) &&
   /payload\["colourIndex"\] = day/.test(hunt));
 

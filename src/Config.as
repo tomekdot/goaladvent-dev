@@ -258,6 +258,12 @@ string S_AllowedTitlepacks = "Pursuit,PursuitStadium";
 // ---------------------------------------------------------------------------
 const string SAVE_FILE = IO::FromStorageFolder("GoalmasAdvent.json");
 const string SAVE_BACKUP_FILE = IO::FromStorageFolder("GoalmasAdvent.backup.json");
+// A save this build could not read (corrupt, or written by a newer plugin) is
+// copied here before anything overwrites it. Never remove this key.
+const string SAVE_PRESERVED_FILE = IO::FromStorageFolder("GoalmasAdvent.preserved.json");
+// Save schema is append-only. Every key written since 1.0.0 must keep being
+// written and read: players upgrade in place, nobody tolerates a wiped season.
+const int SAVE_SCHEMA_VERSION = 2;
 // Written by tests/qa_checks.js; the debug panel shows PASS/FAIL from it.
 const string QA_RESULT_FILE = "C:/Users/tomekdot/Openplanet4/Plugins/goaladvent-dev/tests/qa-result.json";
 // Written by QA to force a clean local slate on the next reload.
@@ -320,6 +326,10 @@ int g_lastQaPreview = -1;
 // True while the arrays hold mock data. SaveProgress() refuses to write until
 // ResetProgress() reloads the real save, so an unload cannot persist a preview.
 bool g_previewActive = false;
+// Save compatibility guards. A save written by 1.0.0 must always load; a save
+// this build cannot read is preserved on disk instead of being overwritten.
+bool g_saveUnreadable = false;
+bool g_saveNewer = false;
 
 // ---------------------------------------------------------------------------
 // Sync state
