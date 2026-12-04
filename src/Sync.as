@@ -81,13 +81,11 @@ string CleanNotifyText(const string &in raw) {
 }
 
 void ShowBanner(const string &in text) {
-    // All banner and toast text goes through the same sanitizer.
-    string clean = CleanNotifyText(text);
-    g_bannerText = clean;
+    if (!S_Notifications) return;
+    // One feedback channel only: the in-plugin banner. The Openplanet toast
+    // drew a second, identical notification in the corner of the screen.
+    g_bannerText = CleanNotifyText(text);
     g_bannerTimer = 6.0f;
-    if (S_Notifications) {
-        UI::ShowNotification("GoalAdvent 2026", clean, 5000);
-    }
 }
 
 void PushFeed(const string &in text) {

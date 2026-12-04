@@ -100,9 +100,12 @@ editing code. The broader workspace rules also apply:
   Bounties), not a sidebar. The standalone Finale tab was removed because it
   did nothing; day 25 still lives in the calendar and in scoring. The footer
   shows connection status. Every tab has a tint from `TabTint()` (Calendar
-  gold, Leaderboard teal, Live feed emerald, Bounties purple); the active tab
-  uses the full colour for text/border and a dark tint for its background,
-  never a white fill.
+  gold, Leaderboard teal, Live feed emerald, Bounties purple). The row is a
+  segmented control, not four boxes: transparent borders, flat labels, the
+  active tab a soft tinted fill (`tint * 0.20`) with a 2 px accent bar on its
+  bottom edge, and one hairline under the whole row. The sync action is a
+  labelled `SYNC` pill (58 px, ice-blue border, `...` while busy) on the right
+  end - an icon-only 28 px square read as a stray glyph. Never a white fill.
 - Admin debug: `S_Debug` (Settings -> Advanced -> Debug overlay) adds a `Debug`
   menu item and writes one `[goaladvent][DBG]` line on load. `LogDebugState()` is
   the single place to extend when adding a new diagnostic field.
@@ -146,10 +149,11 @@ editing code. The broader workspace rules also apply:
   best/tier. Goal, run CP, day total, the milestone ladder, warmup and bucket
   live in a tooltip shown while the mouse is over the window
   (`UI::IsMouseHoveringRect`); twelve permanent lines were unreadable in a run.
-- Reward feedback is a plain `ShowBanner()` toast. There is no gift-opening
-  overlay: the earlier animation did not add information. A completed tile
-  shows `DONE | bronze/silver/gold` in its caption and the matching border;
-  no corner badges.
+- Reward feedback is a plain `ShowBanner()` toast drawn by the plugin. There is
+  no gift-opening overlay and no second Openplanet toast: `ShowBanner()` used to
+  also call `UI::ShowNotification()`, so every event appeared twice. A completed
+  tile shows a plain `DONE` caption and the tier border; no corner badges and
+  no tier word in the caption.
 - Discord mirror: worker secret `DISCORD_WEBHOOK_URL` posts an embed for every
   bounty takeover (holder change) and first day completion. Repeated +0 submits
   stay silent. `/admin` shows `Discord webhook: configured / not set`.
@@ -190,8 +194,8 @@ editing code. The broader workspace rules also apply:
   wheel, so a table without `ScrollY` makes its lower rows unreachable. Fixed
   columns use `ColW()`, which keeps the designed minimum but grows to the
   measured header or value (`BOUNTIES`, `000 CP | 50+`) instead of clipping it.
-  A tile caption degrades `02 | DONE | gold` -> `02 | DONE` -> `02` by measured
-  width; the tier name stays in the tooltip.
+  A tile caption degrades `02 | DONE` -> `02` by measured width; the tier name
+  lives in the tooltip and in the border colour, not in the caption.
 - `ApplyUiScale()` caches the scale once per frame (`g_uiScale`/`g_uiK`):
   `UiScale()`/`UiK()` are plain getters, so a few hundred `UiK()` calls per
   frame no longer read settings and `Display::GetWidth/Height`. Every render

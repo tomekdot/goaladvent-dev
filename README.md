@@ -85,7 +85,7 @@ Thresholds: 10 and 24 completed days; `FINALIST` requires all 25.
 
 ## ✨ Features
 
-- 🖥️ **Dashboard**: compact tab bar, 5×5 calendar, day details, leaderboard, live feed, per-day bounty board, optional in-race HUD and banners. The window is movable and manually resizable; the grid and tables follow the content region. State is shown by tile icon, caption and border (no corner badges).
+- 🖥️ **Dashboard**: compact tab bar, 5×5 calendar, day details, leaderboard, live feed, per-day bounty board, optional in-race HUD and banners. The window is movable and manually resizable; the grid and tables follow the content region. State is shown by the snowflake colour in the centre, the caption and the border (no corner badges).
 - 💬 **Discord feed**: the worker mirrors bounty takeovers and first clears to a channel webhook, so `#goalmas-leaderboard` updates by itself.
 - 🌗 **Three colour themes** sharing one layout (see [Themes](#-themes)).
 

@@ -113,9 +113,10 @@ vec4 TabTint(int index) {
 }
 
 // Tab row geometry, shared by the drawing code and the window-width floor.
-float TabGap() { return 3.0f * UiK(); }
-float SyncButtonWidth() { return 28.0f * UiK(); }
-float TabSyncGap() { return 8.0f * UiK(); }
+float TabGap() { return 4.0f * UiK(); }
+// Wide enough for the word SYNC at FS_BODY plus 10 px padding on each side.
+float SyncButtonWidth() { return 58.0f * UiK(); }
+float TabSyncGap() { return 10.0f * UiK(); }
 
 // Width of one tab button. Measure inside the same font state used to draw the
 // label; a measurement taken outside it can report a smaller advance and clip
@@ -363,9 +364,7 @@ string DayTileShort(int day) {
 string DayTileStatus(int day, float _tileW) {
     if (day == DAY_COUNT) return "FINAL";
     if (IsOffDay(day)) return "REST";
-    if (DayDone(day)) {
-       return "DONE | " + CpTierColourName(CpTier(BestCp(day)));
-   }
+    if (DayDone(day)) return "DONE";
     if (IsPremiereDay(day)) return "x2";
     // The snowflake colour belongs to the tooltip and day details only. A token
     // here replaced the tier caption with "???" for bests mirrored from /state.
@@ -1210,57 +1209,78 @@ void RenderWorkspace() {
         if (g_activeTab < 0 || g_activeTab >= int(tabNames.Length)) g_activeTab = 0;
 
         UI::PushFontSize(FS_BODY);
-        UI::PushStyleVar(UI::StyleVar::FramePadding, vec2(8.0f * UiK(), 4.0f * UiK()));
+        UI::PushStyleVar(UI::StyleVar::FramePadding, vec2(10.0f * UiK(), 4.0f * UiK()));
         UI::PushStyleVar(UI::StyleVar::FrameRounding, 0.0f);
         UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 1.0f);
-        UI::PushStyleVar(UI::StyleVar::ItemSpacing, vec2(3.0f * UiK(), 8.0f * UiK()));
+        UI::PushStyleVar(UI::StyleVar::ItemSpacing, vec2(4.0f * UiK(), 8.0f * UiK()));
 
-        float tabH = 28.0f * UiK();
+        float tabH = 30.0f * UiK();
         float syncW = SyncButtonWidth();
+        vec2 rowPos = UI::GetCursorScreenPos();
+        float rowW = UI::GetContentRegionAvail().x;
 
         // Spread the spare width evenly across the four tabs, so the row fills
         // the window and the sync button lands exactly on the right edge.
         // A tab never shrinks below its measured label width.
         float needSum = 0.0f;
         for (int k = 0; k < int(tabNames.Length); k++) needSum += TabButtonWidth(tabNames[k]);
-        float rowAvail = UI::GetContentRegionAvail().x - syncW - TabSyncGap()
-                         - 3.0f * TabGap() - 8.0f * UiK();
+        float rowAvail = rowW - syncW - TabSyncGap() - 3.0f * TabGap() - 12.0f * UiK();
         float extra = Math::Max(0.0f, Math::Floor((rowAvail - needSum) / float(tabNames.Length)));
 
+        UI::DrawList@ rowDl = UI::GetWindowDrawList();
         for (int i = 0; i < int(tabNames.Length); i++) {
             if (i > 0) UI::SameLine(0, TabGap());
             bool active = (g_activeTab == i);
-            // Same visual language as a calendar tile: each tab has its own
-            // tint. The active one uses the full colour for text and border,
-            // inactive ones stay muted; no white fill.
+            // Segmented control: no box per tab. The active tab is a soft tinted
+            // fill with a 2 px accent bar on the bottom edge, inactive tabs are
+            // flat text that only lights up on hover. Borders stay transparent
+            // so the row reads as one bar instead of four separate buttons.
             vec4 tint = TabTint(i);
-            vec4 txt = active ? tint : TextMuted();
-            vec4 brd = active ? tint : g_palette.tileEdge;
-            vec4 bg = active
-                ? vec4(tint.x * 0.18f, tint.y * 0.18f, tint.z * 0.18f, 0.85f)
-                : g_palette.tabBg;
+            vec4 fill = vec4(tint.x * 0.20f, tint.y * 0.20f, tint.z * 0.20f, 0.90f);
 
-            UI::PushStyleColor(UI::Col::Button, bg);
-            UI::PushStyleColor(UI::Col::ButtonHovered, g_palette.tabHoverBg);
-            UI::PushStyleColor(UI::Col::ButtonActive, g_palette.tabHoverBg);
-            UI::PushStyleColor(UI::Col::Text, txt);
-            UI::PushStyleColor(UI::Col::Border, brd);
+            UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 0.0f);
+            UI::PushStyleColor(UI::Col::Button, active ? fill : vec4(0, 0, 0, 0));
+            UI::PushStyleColor(UI::Col::ButtonHovered, active ? fill : g_palette.tabHoverBg);
+            UI::PushStyleColor(UI::Col::ButtonActive, active ? fill : g_palette.tabHoverBg);
+            UI::PushStyleColor(UI::Col::Text, active ? tint : TextMuted());
             float tw = TabButtonWidth(tabNames[i]) + extra;
             if (UI::Button(tabNames[i] + "##tab" + tostring(i), vec2(tw, tabH))) {
                 g_activeTab = i;
             }
-            UI::PopStyleColor(5);
+            vec4 tr = UI::GetItemRect();
+            if (active) {
+                rowDl.AddRectFilled(vec4(tr.x, tr.y + tr.w - 2.0f * UiK(), tr.z, 2.0f * UiK()),
+                                    tint);
+            }
+            UI::PopStyleColor(4);
+            UI::PopStyleVar();
         }
 
-        // Glass sync icon on the right, in the same tab row.
+        // A hairline under the whole row and a short divider before the sync
+        // pill turn the buttons into a tab bar with one clear action on the end.
+        rowDl.AddLine(vec2(rowPos.x, rowPos.y + tabH + 1.0f * UiK()),
+                      vec2(rowPos.x + rowW, rowPos.y + tabH + 1.0f * UiK()),
+                      g_palette.tileEdge, 1.0f * UiK());
+
+        // Glass sync pill on the right, in the same tab row. A word beats an
+        // icon here: the circular arrow at 28 px read as a stray glyph.
         float availRight = UI::GetContentRegionAvail().x;
         if (availRight >= syncW + TabSyncGap()) {
             UI::SameLine(0, TabSyncGap());
             UI::BeginDisabled(g_syncing);
-             if (GlassButton((g_syncing ? "..." : Icons::Refresh) + "##topSync", vec2(syncW, tabH))) {
+            UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 1.0f);
+            UI::PushStyleColor(UI::Col::Border, g_syncing ? g_palette.tileEdge : IceBlue());
+            UI::PushStyleColor(UI::Col::Button, g_palette.tabBg);
+            UI::PushStyleColor(UI::Col::ButtonHovered, g_palette.tabHoverBg);
+            UI::PushStyleColor(UI::Col::ButtonActive, g_palette.tabHoverBg);
+            UI::PushStyleColor(UI::Col::Text, g_syncing ? TextMuted() : TextMain());
+            if (UI::Button((g_syncing ? "..." : "SYNC") + "##topSync", vec2(syncW, tabH))) {
                 SyncNow();
             }
-            UI::SetItemTooltip("Sync with server now");
+            UI::PopStyleColor(5);
+            UI::PopStyleVar();
+            UI::SetItemTooltip(g_syncing ? "Syncing with the event server..."
+                                         : "Sync with the event server now");
             UI::EndDisabled();
         }
 

@@ -98,7 +98,7 @@ check('tiers used by details', has(uias, 'RUN TIER') && has(uias, 'CpTierLabel(t
 check('tiers used by HUD', has(uias, 'Best " + tostring(best)'));
 check('tiers used by tooltip', has(uias, '"Best: " + tostring(best)'));
 check('tier 10 CP is named bronze',
-  /if \(tier == 1\) return "bronze";/.test(cal) &&
+  /bronze " \+ tostring\(GOAL_CP\)/.test(uias) &&
   /if \(tier == 1\) return Bronze\(\);/.test(uias) &&
   /" CP \| silver " \+ tostring\(SilverTierCp\(\)\)/.test(uias));
 check('tiers are 10 / 15 / 30 CP',
@@ -306,7 +306,7 @@ check('HUD shows run CP next to day total', /" CP \| run " \+ tostring\(g_runCp\
 check('new run seeds from live buffer', /g_creditedRunCp = g_bufferCp;/.test(hunt) &&
   /g_runSeedPending/.test(hunt));
 check('one sanitizer for all notifications', has(sync, 'string CleanNotifyText(') &&
-  has(sync, 'string clean = CleanNotifyText(text);') &&
+  has(sync, 'g_bannerText = CleanNotifyText(text);') &&
   has(sync, 'string line = CleanNotifyText(text);'));
 check('server events sanitized before feed', has(sync, 'CleanNotifyText(string(entry))'));
 check('player names sanitized in local messages', has(hunt, 'CleanNotifyText(LocalName()'));
@@ -368,8 +368,19 @@ check('feed uses leaderboard visual language', /bool FeedEventIsMine\(/.test(uia
   /Tone\(Navy\(\)\)/.test(uias));
 check('gift animation removed', !/StartOpenAnimation|RenderOpenAnimation|S_OpenAnimation|g_openAnim/.test(allSrc) &&
   !/StartOpenAnimation|RenderOpenAnimation/.test(src['Main.as']));
-check('completed tile names its colour', /DONE \| " \+ CpTierColourName/.test(uias) &&
-  /string CpTierColourName/.test(cal));
+check('completed tile caption is plain DONE', /return "DONE";/.test(uias));
+check('no duplicate notification toast', !/UI::ShowNotification/.test(allSrc) &&
+  /g_bannerTimer = 6\.0f;/.test(src['Sync.as']) &&
+  !/if \(S_Notifications\) \{/.test(src['Sync.as']));
+// --- tab bar ---------------------------------------------------------------
+check('tab bar is a segmented control, not four boxes',
+  /rowDl\.AddRectFilled\(vec4\(tr\.x, tr\.y \+ tr\.w - 2\.0f \* UiK\(\), tr\.z, 2\.0f \* UiK\(\)\)/.test(uias) &&
+  /UI::Col::Button, active \? fill : vec4\(0, 0, 0, 0\)/.test(uias) &&
+  /rowDl\.AddLine\(vec2\(rowPos\.x, rowPos\.y \+ tabH \+ 1\.0f \* UiK\(\)\)/.test(uias));
+check('sync action is a labelled pill, not a lone glyph',
+  /\(g_syncing \? "\.\.\." : "SYNC"\) \+ "##topSync"/.test(uias) &&
+  !/Icons::Refresh\) \+ "##topSync"/.test(uias) &&
+  /float SyncButtonWidth\(\) \{ return 58\.0f \* UiK\(\); \}/.test(uias));
 check('tile marker uses verified snowflake icon', !/return Icons::Gift;/.test(uias) &&
   /return Icons::SnowflakeO;/.test(uias) && /g_dayColourNames/.test(cfg));
 check('milestone minerals shown', /g_milestoneMinerals/.test(cfg) &&
@@ -449,9 +460,8 @@ check('completed days are always reached', /if \(DayDone\(day\)\) return true;/.
 check('unrevealed colour is neutral', /if \(!SnowflakeRevealed\(day\)\) return TextMuted\(\);/.test(uias));
 check('unrevealed token is neutral', /if \(!SnowflakeRevealed\(day\)\) return "\?\?\?";/.test(uias));
 const statusFn = (uias.match(/string DayTileStatus\(int day, float _tileW\) \{[\s\S]*?\n\}/) || [''])[0];
-check('DONE caption uses tier, not snowflake',
-  /"DONE \| " \+ CpTierColourName\(CpTier\(BestCp\(day\)\)\)/.test(statusFn) &&
-  !/DayColourToken/.test(statusFn));
+check('completed tile caption is plain DONE', /if \(DayDone\(day\)\) return "DONE";/.test(statusFn) &&
+  !/CpTierColourName/.test(statusFn) && !/DayColourToken/.test(statusFn));
 check('snowflake label stays out of the tile caption',
   !/DayColourToken/.test(statusFn) && has(uias, 'snowflakeLine') &&
   !/DetailLine\("SNOWFLAKE"/.test(uias));
