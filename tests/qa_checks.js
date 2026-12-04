@@ -381,6 +381,16 @@ check('sync action is a labelled pill, not a lone glyph',
   /\(g_syncing \? "\.\.\." : "SYNC"\) \+ "##topSync"/.test(uias) &&
   !/Icons::Refresh\) \+ "##topSync"/.test(uias) &&
   /float SyncButtonWidth\(\) \{ return 58\.0f \* UiK\(\); \}/.test(uias));
+// --- status hierarchy ------------------------------------------------------
+check('day status is a tinted pill', /AddRectFilled\(/.test(uias) &&
+  /vec4\(statusCol\.x \* 0\.18f, statusCol\.y \* 0\.18f, statusCol\.z \* 0\.18f, 0\.90f\)/.test(uias));
+check('tile caption colour follows state, not the day colour',
+  /vec4 TileCaptionColour\(const string &in statusLine\) \{/.test(uias) &&
+  /if \(statusLine == "DONE"\) return Emerald\(\);/.test(uias) &&
+  /if \(statusLine == "REST"\) return Purple\(\);/.test(uias) &&
+  /TileCaptionColour\(statusLine\)/.test(uias));
+check('footer carries a state dot and the player count',
+  /vec4 dot = g_syncing \? Gold\(\)/.test(uias) && /" players \| v" \+ PLUGIN_VERSION/.test(uias));
 check('tile marker uses verified snowflake icon', !/return Icons::Gift;/.test(uias) &&
   /return Icons::SnowflakeO;/.test(uias) && /g_dayColourNames/.test(cfg));
 check('milestone minerals shown', /g_milestoneMinerals/.test(cfg) &&
@@ -568,7 +578,7 @@ check('day details body can scroll', /BeginChild\("##goaladventDayDetailsBody"[\
   /ScrollbarSize, 6\.0f \* UiK\(\)/.test(uias));
 check('footer renders the sync status',
   /void RenderFooter\(\) \{/.test(uias) && /g_syncing \? "Syncing with server\.\.\."/.test(uias) &&
-  /Ellipsize\(text, UI::GetContentRegionAvail\(\)\.x\)/.test(uias) &&
+  /Ellipsize\(text, textW\)/.test(uias) && /AddCircleFilled\(/.test(uias) &&
   /float FooterHeight\(\) \{ return 30\.0f \* UiK\(\); \}/.test(uias));
 check('tables freeze their header and clip rows',
   /UI::TableSetupScrollFreeze\(0, 1\)/.test(uias) &&

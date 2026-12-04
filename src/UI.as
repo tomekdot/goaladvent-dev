@@ -371,6 +371,15 @@ string DayTileStatus(int day, float _tileW) {
     return "";
 }
 
+// Caption colour follows the state word, not the day colour (the snowflake owns
+// that). Emerald = done, gold = premiere/finale, purple = rest night.
+vec4 TileCaptionColour(const string &in statusLine) {
+    if (statusLine == "DONE") return Emerald();
+    if (statusLine == "REST") return Purple();
+    if (statusLine == "x2" || statusLine == "FINAL") return Gold();
+    return TextMain();
+}
+
 bool DrawCenteredDayTile(int day, const string &in icon, const string &in label,
                          const string &in statusLine, vec4 bgCol, vec4 _textCol,
                          bool isSelected, bool isToday, int cpTier,
@@ -419,7 +428,7 @@ bool DrawCenteredDayTile(int day, const string &in icon, const string &in label,
     vec2 capSize = UI::MeasureString(caption, null, FS_LABEL);
     dl.AddText(vec2(cx - capSize.x * 0.5f,
                     r.y + r.w - barH + (barH - capSize.y) * 0.5f),
-               TextMain(), caption, null, FS_LABEL);
+               TileCaptionColour(statusLine), caption, null, FS_LABEL);
 
     vec2 iconSize = UI::MeasureString(icon, null, FS_TITLE);
     float glassH = r.w - barH;
@@ -714,9 +723,21 @@ void RenderDayBar(int day) {
     TextTone(TextMain(), dayTitle);
     UI::PopFontSize();
     if (status.Length > 0 && titleMeasure + statusW <= leftAvail) {
+        // A pill, not stray text: the state word sits in a tinted capsule that
+        // matches its colour, so it reads as a badge next to the day title.
         UI::SameLine(0, gap);
         UI::PushFontSize(FS_LABEL);
-        TextTone(statusCol, status);
+        vec2 sp = UI::GetCursorScreenPos();
+        vec2 ss = UI::MeasureString(status, null, FS_LABEL);
+        float pillW = ss.x + 12.0f * UiK();
+        float pillH = ss.y + 4.0f * UiK();
+        UI::GetWindowDrawList().AddRectFilled(
+            vec4(sp.x, sp.y - 1.0f * UiK(), pillW, pillH),
+            vec4(statusCol.x * 0.18f, statusCol.y * 0.18f, statusCol.z * 0.18f, 0.90f),
+            3.0f * UiK());
+        UI::GetWindowDrawList().AddText(vec2(sp.x + 6.0f * UiK(), sp.y),
+                                        statusCol, status, null, FS_LABEL);
+        UI::Dummy(vec2(pillW, ss.y));
         UI::PopFontSize();
     } else if (status.Length > 0) {
         UI::SetItemTooltip(status);
@@ -1190,11 +1211,34 @@ string Ellipsize(const string &in s, float maxW) {
 void RenderFooter() {
     string text = g_syncing ? "Syncing with server..."
                             : (g_status.Length > 0 ? g_status : "Ready");
+    // State dot: gold while a request runs, emerald after a good sync, crimson
+    // after a failed one, muted when nothing has happened yet.
+    vec4 dot = g_syncing ? Gold()
+             : (g_lastSyncOk ? Emerald() : (g_lastSyncHttp > 0 ? Crimson() : TextMuted()));
+    string right = tostring(int(g_boardNames.Length)) + " players | v" + PLUGIN_VERSION;
+
     UI::PushFontSize(FS_LABEL);
-    TextTone(g_syncing ? Gold() : TextMuted(),
-             Ellipsize(text, UI::GetContentRegionAvail().x));
-    UI::PopFontSize();
+    vec2 start = UI::GetCursorScreenPos();
+    float rowW = UI::GetContentRegionAvail().x;
+    float textH = UI::MeasureString("X", null, FS_LABEL).y;
+    float rightW = UI::MeasureString(right, null, FS_LABEL).x;
+    bool showRight = rowW > rightW + 200.0f * UiK();
+
+    UI::GetWindowDrawList().AddCircleFilled(
+        vec2(start.x + 4.0f * UiK(), start.y + textH * 0.5f),
+        3.0f * UiK(), dot);
+    UI::Dummy(vec2(14.0f * UiK(), textH));
+    UI::SameLine(0, 0);
+
+    float textW = rowW - (showRight ? rightW + 18.0f * UiK() : 0.0f) - 14.0f * UiK();
+    TextTone(g_syncing ? Gold() : TextMuted(), Ellipsize(text, textW));
     if (UI::IsItemHovered()) UI::SetItemTooltip(text);
+
+    if (showRight) {
+        UI::GetWindowDrawList().AddText(
+            vec2(start.x + rowW - rightW, start.y), TextMuted(), right, null, FS_LABEL);
+    }
+    UI::PopFontSize();
 }
 
 void RenderWorkspace() {
