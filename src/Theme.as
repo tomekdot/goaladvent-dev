@@ -1,6 +1,14 @@
-// One shared layout, two colour schemes. The palette holds every colour,
+// One shared layout, three colour schemes. The palette holds every colour,
 // transparency and corner radius used by the dashboard; UI.as reads only from
 // g_palette, so switching themes never touches the layout code.
+//
+// Classic    - the stock Openplanet look. Every structural colour is read from
+//              the live ImGui style, so the dashboard matches the rest of the
+//              interface exactly (same pattern as event-calendar-dev, whose
+//              Classic theme pushes nothing at all).
+// GoalAdvent - matte carbon, driven by the Button colour settings.
+// Galaxy     - transparent window (Glass Opacity) with frosted controls
+//              (Button opacity), so both sliders visibly change the result.
 
 class ThemePalette {
     vec4 windowBg;
@@ -40,6 +48,7 @@ class ThemePalette {
     vec4 tabHoverBg;
     vec4 tileEdge;
     vec4 tileHover;
+    vec4 tileActive;
     vec4 tileFooter;
 
     float windowRounding;
@@ -51,6 +60,8 @@ class ThemePalette {
         SetObsidian();
     }
 
+    // Matte carbon: dark neutral shell, tiles follow the Button colour settings
+    // so those sliders are not dead settings.
     void SetObsidian() {
         windowBg       = vec4(0.055, 0.055, 0.067, 0.98);
         childBg        = vec4(0.082, 0.082, 0.102, 1.00);
@@ -77,8 +88,8 @@ class ThemePalette {
         bronze = vec4(0.62, 0.50, 0.38, 1.00);
         teal = vec4(0.45, 0.62, 0.70, 1.00);
         dimNavy = vec4(0.095, 0.095, 0.120, 1.00);
-        tileBg = vec4(0.095, 0.095, 0.120, 1.00);
-        tileSelectedBg = vec4(0.140, 0.140, 0.180, 1.00);
+        tileBg = S_ButtonColour;
+        tileSelectedBg = S_ButtonActiveColour;
         iceBlue = vec4(0.92, 0.93, 0.96, 1.00);
 
         tabBg = vec4(0.000, 0.000, 0.000, 0.55);
@@ -86,7 +97,8 @@ class ThemePalette {
         tabActiveText = vec4(0.06, 0.06, 0.08, 1.00);
         tabHoverBg = vec4(0.170, 0.170, 0.210, 1.00);
         tileEdge = border;
-        tileHover = vec4(0.140, 0.140, 0.170, 1.00);
+        tileHover = S_ButtonHoverColour;
+        tileActive = S_ButtonActiveColour;
         tileFooter = vec4(0.000, 0.000, 0.000, 0.52);
 
         windowRounding = 0.0f;
@@ -95,24 +107,25 @@ class ThemePalette {
         tabRounding = 0.0f;
     }
 
+    // Transparent glass. The window tint is Glass Alpha; buttons, tiles and the
+    // sync pill are white frost at Button Alpha, so both sliders matter. Every
+    // intermediate container stays alpha = 0, otherwise the layers stack into an
+    // opaque wall and the window looks just like the matte theme.
     void SetTransparentGlass() {
-        // Neutral black smoke + white frosted glass. All backgrounds have
-        // R == G == B; no navy layer is stacked on top of another layer.
-        float a = S_GlassOpacity;
-        if (a < 0.15f) a = 0.15f;
-        if (a > 0.80f) a = 0.80f;
-        windowBg       = vec4(0.055, 0.055, 0.067, a);
+        float a = GlassAlpha();
+        float b = ButtonAlpha();
+        windowBg       = vec4(0.030, 0.030, 0.040, a);
         containerBg    = vec4(0.000, 0.000, 0.000, 0.00);  // columns: no extra layer
-        childBg        = vec4(0.000, 0.000, 0.000, 0.10);  // sidebar only
-        innerBg        = vec4(1.000, 1.000, 1.000, 0.05);  // stat cards
-        headerBg       = vec4(0.000, 0.000, 0.000, 0.16);  // top / footer
-        frameBg        = vec4(1.000, 1.000, 1.000, 0.10);
-        border         = vec4(1.000, 1.000, 1.000, 0.09);
+        childBg        = vec4(0.000, 0.000, 0.000, 0.00);
+        innerBg        = vec4(1.000, 1.000, 1.000, 0.06);  // stat cards
+        headerBg       = vec4(0.000, 0.000, 0.000, 0.14);  // top / footer
+        frameBg        = vec4(1.000, 1.000, 1.000, 0.08);
+        border         = vec4(1.000, 1.000, 1.000, 0.10);
         borderStrong   = vec4(1.000, 1.000, 1.000, 0.75);
         borderWeak     = vec4(1.000, 1.000, 1.000, 0.08);
-        buttonBg       = vec4(S_ButtonColour.x, S_ButtonColour.y, S_ButtonColour.z, 0.07);
-        buttonHover    = vec4(S_ButtonHoverColour.x, S_ButtonHoverColour.y, S_ButtonHoverColour.z, 0.14);
-        buttonActive   = vec4(S_ButtonActiveColour.x, S_ButtonActiveColour.y, S_ButtonActiveColour.z, 0.18);
+        buttonBg       = vec4(1.000, 1.000, 1.000, b);
+        buttonHover    = vec4(1.000, 1.000, 1.000, b + 0.06f);
+        buttonActive   = vec4(1.000, 1.000, 1.000, b + 0.10f);
         text           = S_ButtonTextColour;
         textMuted      = vec4(1.000, 1.000, 1.000, 0.50);
         tableHeaderBg  = headerBg;
@@ -126,16 +139,17 @@ class ThemePalette {
         bronze = vec4(0.75, 0.70, 0.60, 1.00);
         teal = vec4(0.70, 0.86, 0.95, 1.00);          // playable now: cool cyan
         dimNavy = vec4(1.000, 1.000, 1.000, 0.07);
-        tileBg = vec4(1.000, 1.000, 1.000, 0.09);
-        tileSelectedBg = vec4(1.000, 1.000, 1.000, 0.22);
+        tileBg = vec4(1.000, 1.000, 1.000, b);
+        tileSelectedBg = vec4(1.000, 1.000, 1.000, b + 0.10f);
         iceBlue = vec4(1.000, 1.000, 1.000, 0.96);
 
-        tabBg = vec4(0.000, 0.000, 0.000, 0.20);
-        tabActiveBg = vec4(0.95, 0.95, 0.97, 1.00);
-        tabActiveText = vec4(0.06, 0.06, 0.08, 1.00);
-        tabHoverBg = vec4(1.000, 1.000, 1.000, 0.14);
+        tabBg = vec4(1.000, 1.000, 1.000, b);
+        tabActiveBg = vec4(1.000, 1.000, 1.000, b + 0.10f);
+        tabActiveText = vec4(1.000, 1.000, 1.000, 0.98);
+        tabHoverBg = vec4(1.000, 1.000, 1.000, b + 0.04f);
         tileEdge = vec4(1.000, 1.000, 1.000, 0.16);
-        tileHover = vec4(1.000, 1.000, 1.000, 0.15);
+        tileHover = vec4(1.000, 1.000, 1.000, b + 0.06f);
+        tileActive = vec4(1.000, 1.000, 1.000, b + 0.10f);
         tileFooter = vec4(0.000, 0.000, 0.000, 0.20);
 
         windowRounding = 0.0f;
@@ -144,25 +158,54 @@ class ThemePalette {
         tabRounding = 0.0f;
     }
 
+    // Classic: exactly the stock Openplanet surface, button and text colours.
+    // The semantic accents (gold / emerald / crimson / purple) stay, because the
+    // snowflake and the state captions carry meaning. UI.as skips its own button
+    // and tab styling for this theme, so a stock control looks stock again.
     void SetClassic() {
         SetObsidian();
-        buttonBg       = vec4(0.26, 0.59, 0.98, 1.00);
-        buttonHover    = vec4(0.36, 0.66, 1.00, 1.00);
-        buttonActive   = vec4(0.20, 0.48, 0.84, 1.00);
-        iceBlue        = vec4(0.45, 0.68, 1.00, 1.00);
-        tabActiveBg    = vec4(0.26, 0.59, 0.98, 1.00);
-        tabActiveText  = vec4(1.00, 1.00, 1.00, 1.00);
-        tileBg         = vec4(0.12, 0.16, 0.22, 1.00);
-        tileSelectedBg = vec4(0.26, 0.59, 0.98, 1.00);
-        tileEdge       = vec4(0.26, 0.59, 0.98, 1.00);
-        tileHover      = vec4(0.20, 0.42, 0.70, 1.00);
+        windowBg       = UI::GetStyleColor(UI::Col::WindowBg);
+        childBg        = UI::GetStyleColor(UI::Col::ChildBg);
+        containerBg    = childBg;
+        innerBg        = UI::GetStyleColor(UI::Col::FrameBg);
+        headerBg       = UI::GetStyleColor(UI::Col::TitleBg);
+        frameBg        = UI::GetStyleColor(UI::Col::FrameBg);
+        border         = UI::GetStyleColor(UI::Col::Border);
+        borderStrong   = UI::GetStyleColor(UI::Col::Text);
+        borderWeak     = border;
+        buttonBg       = UI::GetStyleColor(UI::Col::Button);
+        buttonHover    = UI::GetStyleColor(UI::Col::ButtonHovered);
+        buttonActive   = UI::GetStyleColor(UI::Col::ButtonActive);
+        text           = UI::GetStyleColor(UI::Col::Text);
+        textMuted      = UI::GetStyleColor(UI::Col::TextDisabled);
+        tableHeaderBg  = UI::GetStyleColor(UI::Col::TableHeaderBg);
+
+        tileBg         = buttonBg;
+        tileSelectedBg = buttonActive;
+        tileEdge       = border;
+        tileHover      = buttonHover;
+        tileActive     = buttonActive;
+        tileFooter     = vec4(0.000, 0.000, 0.000, 0.28);
+        // The original accent colour of the interface, used for the sync pill
+        // border and the section marker.
+        iceBlue        = UI::GetStyleColor(UI::Col::NavCursor);
+
+        tabBg          = buttonBg;
+        tabActiveBg    = UI::GetStyleColor(UI::Col::TabSelected);
+        tabActiveText  = text;
+        tabHoverBg     = UI::GetStyleColor(UI::Col::TabHovered);
+
+        windowRounding = 0.0f;
+        childRounding = 0.0f;
+        frameRounding = 0.0f;
+        tabRounding = 0.0f;
     }
 }
 
 ThemePalette g_palette;
 
 void RefreshPalette() {
-    if (GlassTheme()) g_palette.SetTransparentGlass();
-    else if (g_Theme == UiTheme::Classic) g_palette.SetClassic();
+    if (GalaxyTheme()) g_palette.SetTransparentGlass();
+    else if (ClassicTheme()) g_palette.SetClassic();
     else g_palette.SetObsidian();
 }

@@ -73,8 +73,8 @@ string DebugStateLine() {
     Time::Info now = Time::Parse();
     string localDate = tostring(now.Year) + "-" + tostring(now.Month) + "-" + tostring(now.Day);
     bool eventSeason = now.Month == 12 && now.Day <= DAY_COUNT;
-    string themeName = GlassTheme() ? "galaxy" :
-                       (g_Theme == UiTheme::Classic ? "classic" : "goaladvent");
+    string themeName = GalaxyTheme() ? "galaxy" :
+                       (ClassicTheme() ? "classic" : "goaladvent");
     return "version=" + PLUGIN_VERSION + " theme=" + themeName +
            " localDate=" + localDate +
            " eventSeason=" + tostring(eventSeason) +
@@ -82,6 +82,7 @@ string DebugStateLine() {
            " qa=" + QaResultText() +
            " qaPreview=" + tostring(S_QaPreview) +
            " opacity=" + tostring(S_GlassOpacity) +
+           " frost=" + tostring(S_ButtonOpacity) +
            " selected=" + tostring(g_selectedDay) +
            " active=" + tostring(g_activeDay) +
            " sessionCp=" + tostring(g_sessionCp) +
@@ -235,8 +236,9 @@ void RenderDebugWindow() {
     DebugSection("VERSION | VIEW");
     DebugKV("version", PLUGIN_VERSION);
     DebugKV("local date", localDate + " | event season: " + tostring(eventSeason));
-    DebugKV("theme", string(GlassTheme() ? "Galaxy transparent" : "GoalAdvent dark"));
-    DebugKV("glass opacity", tostring(S_GlassOpacity));
+    DebugKV("theme", ThemeName());
+    DebugKV("glass opacity", tostring(S_GlassOpacity) +
+             " | button frost: " + tostring(S_ButtonOpacity));
     DebugKV("dashboard visible", tostring(g_showCalendar));
 
     DebugSection("DAY | SCORING");

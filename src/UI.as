@@ -233,18 +233,6 @@ vec4 Tone(vec4 col) {
     return vec4(col.x * 0.38, col.y * 0.38, col.z * 0.38, 1.00);
 }
 
-vec4 Lift(vec4 col) {
-    float a = col.w;
-    if (a < 0.99f) {
-        a += 0.10f;
-        if (a > 1.00f) a = 1.00f;
-    }
-    float r = col.x + 0.08f; if (r > 1.00f) r = 1.00f;
-    float g = col.y + 0.08f; if (g > 1.00f) g = 1.00f;
-    float b = col.z + 0.08f; if (b > 1.00f) b = 1.00f;
-    return vec4(r, g, b, a);
-}
-
 void TextTone(const vec4 &in col, const string &in text) {
     UI::PushStyleColor(UI::Col::Text, col);
     UI::Text(text);
@@ -276,14 +264,17 @@ void DrawSectionHeader(const string &in title, const string &in suffix = "") {
     UI::Dummy(vec2(0, 5));
 }
 
-// Glass action button (buttons are glass, consistent with the tiles).
+// Glass action button (buttons are glass, consistent with the tiles). Classic
+// keeps the stock Openplanet button, exactly like `ThemedButton()` in
+// event-calendar-dev: pushing nothing is what makes it look stock.
 bool GlassButton(const string &in label, vec2 size = vec2(0, 0)) {
+    if (ClassicTheme()) return UI::Button(label, size);
     UI::PushStyleVar(UI::StyleVar::FrameRounding, 0.0f);
     UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 1.0f);
     UI::PushStyleColor(UI::Col::Border, g_palette.tileEdge);
     UI::PushStyleColor(UI::Col::Button, g_palette.tileBg);
     UI::PushStyleColor(UI::Col::ButtonHovered, g_palette.tileHover);
-    UI::PushStyleColor(UI::Col::ButtonActive, Lift(g_palette.tileHover));
+    UI::PushStyleColor(UI::Col::ButtonActive, g_palette.tileActive);
     UI::PushStyleColor(UI::Col::Text, TextMain());
     bool clicked = UI::Button(label, size);
     UI::PopStyleColor(5);
@@ -320,7 +311,7 @@ void PushDashboardStyle() {
     UI::PushStyleColor(UI::Col::TableHeaderBg, g_palette.tableHeaderBg);
     UI::PushStyleColor(UI::Col::Button, g_palette.tileBg);
     UI::PushStyleColor(UI::Col::ButtonHovered, g_palette.tileHover);
-    UI::PushStyleColor(UI::Col::ButtonActive, Lift(g_palette.tileHover));
+    UI::PushStyleColor(UI::Col::ButtonActive, g_palette.tileActive);
     UI::PushStyleColor(UI::Col::Text, g_palette.text);
     UI::PushStyleColor(UI::Col::TextDisabled, TextMuted());
 }
@@ -404,7 +395,7 @@ bool DrawCenteredDayTile(int day, const string &in icon, const string &in label,
     UI::PushStyleColor(UI::Col::Border, borderCol);
     UI::PushStyleColor(UI::Col::Button, bgCol);
     UI::PushStyleColor(UI::Col::ButtonHovered, g_palette.tileHover);
-    UI::PushStyleColor(UI::Col::ButtonActive, Lift(g_palette.tileHover));
+    UI::PushStyleColor(UI::Col::ButtonActive, g_palette.tileActive);
     UI::PushStyleColor(UI::Col::Text, g_palette.text);
 
     bool clicked = UI::Button("##goaladventtile" + tostring(day), vec2(tileW, tileH));
@@ -1281,18 +1272,25 @@ void RenderWorkspace() {
             // so the row reads as one bar instead of four separate buttons.
             vec4 tint = TabTint(i);
             vec4 fill = vec4(tint.x * 0.20f, tint.y * 0.20f, tint.z * 0.20f, 0.90f);
+            vec4 labelCol = active ? tint : TextMuted();
+            // Classic keeps the stock tab fill and text, so the row matches the
+            // rest of Openplanet; the tint and the accent bar are themed details.
+            if (ClassicTheme()) {
+                fill = g_palette.tabActiveBg;
+                labelCol = active ? g_palette.tabActiveText : TextMuted();
+            }
 
             UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 0.0f);
             UI::PushStyleColor(UI::Col::Button, active ? fill : vec4(0, 0, 0, 0));
             UI::PushStyleColor(UI::Col::ButtonHovered, active ? fill : g_palette.tabHoverBg);
             UI::PushStyleColor(UI::Col::ButtonActive, active ? fill : g_palette.tabHoverBg);
-            UI::PushStyleColor(UI::Col::Text, active ? tint : TextMuted());
+            UI::PushStyleColor(UI::Col::Text, labelCol);
             float tw = TabButtonWidth(tabNames[i]) + extra;
             if (UI::Button(tabNames[i] + "##tab" + tostring(i), vec2(tw, tabH))) {
                 g_activeTab = i;
             }
             vec4 tr = UI::GetItemRect();
-            if (active) {
+            if (active && !ClassicTheme()) {
                 rowDl.AddRectFilled(vec4(tr.x, tr.y + tr.w - 2.0f * UiK(), tr.z, 2.0f * UiK()),
                                     tint);
             }

@@ -95,15 +95,17 @@ Thresholds: 10 and 24 completed days; `FINALIST` requires all 25.
 
 ## 🎨 Themes
 
-Three themes share **the same layout**. Only colours, transparency and corner radius change. Switch with the `UI Theme` dropdown (`Settings → Plugins → GoalAdvent 2026`); Galaxy is the default and keeps the original grey tiles.
+Three themes share **the same layout**. Only colours, transparency and corner radius change. Switch with the `UI Theme` dropdown (`Settings → Plugins → GoalAdvent 2026`); Galaxy is the default.
 
 | Theme | Look |
 |---|---|
-| 🌌 **Galaxy** (default) | Transparent glass over the game, neutral grey tiles, adjustable `Glass Opacity` (Galaxy only) |
-| 🖤 **GoalAdvent** | Matte carbon, 4–6 px rounding |
-| 🔵 **Classic** | Blue accents |
+| 🌌 **Galaxy** (default) | Transparent glass over the game, frosted tiles and buttons, two live sliders: `Glass Opacity` and `Button opacity` |
+| 🖤 **GoalAdvent** | Matte carbon, dark tiles, driven by the button colour settings |
+| 🔵 **Classic** | The stock Openplanet look: same window, buttons, tabs and text colours as the rest of the interface |
 
-Intermediate containers stay fully transparent so layers do not stack into a wall. `Glass Opacity` (15–80%) adjusts the window tint live in Galaxy.
+`Classic` reads its structural colours from the live Openplanet style, so it matches every other plugin window instead of approximating it. `GoalAdvent` and `Galaxy` are the custom skins and therefore the only ones that use the `Button colour` family; Classic deliberately ignores those four settings.
+
+In Galaxy, intermediate containers stay fully transparent so layers do not stack into an opaque wall: `Glass Opacity` (15–80%) tints the window, `Button opacity` (5–60%) sets the frost of buttons, tabs and tiles. Both apply live.
 
 ---
 
@@ -115,9 +117,12 @@ All options live in Openplanet's plugin settings (there is no separate in-plugin
 |---|---|---|
 | `Show dashboard on start` | on | Open the window with the game |
 | `Show advanced settings` | off | Master gate for dev/admin options (test mode, QA preview, debug, map overrides, sync internals) |
-| `UI Theme` | Galaxy | Classic / GoalAdvent / Galaxy |
-| `UI Size` | Large | Preset (VerySmall … Huge) or Custom |
+| `UI Theme` | Galaxy | Classic (stock look) / GoalAdvent (matte) / Galaxy (glass) |
+| `UI Size` | Small | Preset (VerySmall … Huge) or Custom |
 | `Glass Opacity` | 0.45 | Window tint strength (Galaxy only) |
+| `Button opacity` | 0.14 | Frost strength of buttons, tabs and tiles (Galaxy only) |
+| `Button colour` / `hover` / `active` | dark grey | Button and tile colours (GoalAdvent and Galaxy) |
+| `Text colour` | near white | Dashboard text in every theme |
 | `Show snowflake colour token` | on | Show the three-letter day colour in the tile tooltip |
 | `Show day details` | off | Side panel with details instead of the full-width grid |
 | `In-race HUD` | off | Compact Goal Hunt panel while driving |
@@ -236,6 +241,18 @@ The result is written to `tests/qa-result.json`. With the debug overlay on, the 
 ## 📜 Changelog
 
 Every release is a dev build. Tags match `info.toml` exactly and the package `goaladvent-dev.op` is rebuilt by CI on each `v*` tag.
+
+### 1.0.9-dev - 2026-12-05
+
+- `Classic` is the real stock Openplanet theme now: window, child panels, buttons, tabs and text are read from the live ImGui style, and action buttons are pushed no colours, so the dashboard matches every other plugin window.
+- `Galaxy` stops stacking opaque containers: the window tint is the only dark layer, so `Glass Opacity` changes the whole dashboard instead of only the frame.
+- New `Button opacity` slider (5-60%) sets the frost of buttons, tabs and calendar tiles in Galaxy; both sliders apply live.
+- The `Button colour`, `Button hover colour` and `Button active colour` settings were dead - nothing read them. They now drive buttons and calendar tiles in GoalAdvent and Galaxy, and the tile colours follow them.
+- `Classic` deliberately keeps the stock button palette, so the four button colour settings say so in their description.
+
+### 1.0.8-dev - 2026-12-04
+
+- The README screenshot is 1152x648 (16:9) with the dashboard against the in-game starfield, and the release package now ships `docs/` so the image also resolves inside the `.op`.
 
 ### 1.0.6-dev - 2026-12-04
 

@@ -438,8 +438,16 @@ check('window minimum has wide safety margin', /140\.0f \* UiK\(\)/.test(uias) &
 check('client mirrors server day colour', /g_dayColourIndex/.test(sync) &&
   /payload\["colourIndex"\]/.test(hunt) && /dayColours/.test(sync));
 const theme = src['Theme.as'];
-check('grey obsidian tiles', /tileBg = vec4\(0\.095/.test(theme));
-check('grey glass tiles', /vec4\(1\.000, 1\.000, 1\.000, 0\.09\)/.test(theme));
+check('matte tiles follow the Button colour setting', /tileBg\s*= S_ButtonColour;/.test(theme) &&
+  /tileSelectedBg = S_ButtonActiveColour;/.test(theme));
+check('glass tiles use the button frost slider', /float b = ButtonAlpha\(\);/.test(theme) &&
+  /tileBg = vec4\(1\.000, 1\.000, 1\.000, b\)/.test(theme));
+check('classic palette is the stock Openplanet style', /void SetClassic\(\) \{[\s\S]*?UI::GetStyleColor\(UI::Col::WindowBg\)/.test(theme) &&
+  /UI::GetStyleColor\(UI::Col::Button\)/.test(theme) &&
+  /UI::GetStyleColor\(UI::Col::Text\)/.test(theme));
+check('classic buttons are not themed', /if \(ClassicTheme\(\)\) return UI::Button\(label, size\);/.test(uias));
+check('galaxy has a button frost slider', /name="Button opacity"/.test(cfg) &&
+  /float ButtonAlpha\(\) \{/.test(cfg));
 check('original muted text', /textMuted\s+= vec4\(1\.000, 1\.000, 1\.000, 0\.50\)/.test(theme));
 check('no dark emerald DONE surface', !/em\.x \* 0\.14f/.test(uias));
 check('window fits the display', /Math::Min\(byH, byW\)/.test(uias) &&

@@ -8,8 +8,8 @@
 // ---------------------------------------------------------------------------
 enum UiTheme { Classic, GoalAdvent, Galaxy }
 
-[Setting category="Appearance" name="UI Theme" description="Classic = blue accents; GoalAdvent = matte carbon; Galaxy = transparent glass."]
-UiTheme g_Theme = UiTheme::Galaxy;
+[Setting category="Appearance" name="UI Theme" description="Classic = stock Openplanet look; GoalAdvent = matte carbon; Galaxy = transparent glass."]
+UiTheme S_Theme = UiTheme::Galaxy;
 
 // Master gate for developer and admin controls. Leave it off for normal play:
 // the settings panel then only shows options that matter during the event.
@@ -20,13 +20,13 @@ bool S_Advanced = false;
 // as the Event Calendar plugin). No extra window is needed.
 // Colour settings use the `color` flag, like event-calendar-dev, so Openplanet
 // shows a colour picker instead of four raw numbers.
-[Setting category="Appearance" name="Button colour" description="Dashboard button base colour." color]
+[Setting category="Appearance" name="Button colour" description="GoalAdvent and Galaxy themes: button and calendar tile base colour. Classic uses the stock Openplanet colours." color]
 vec4 S_ButtonColour = vec4(0.11, 0.11, 0.14, 1.0);
-[Setting category="Appearance" name="Button hover colour" description="Dashboard button hover colour." color]
+[Setting category="Appearance" name="Button hover colour" description="GoalAdvent and Galaxy themes: button and calendar tile hover colour." color]
 vec4 S_ButtonHoverColour = vec4(0.17, 0.17, 0.21, 1.0);
-[Setting category="Appearance" name="Button active colour" description="Dashboard button pressed colour." color]
+[Setting category="Appearance" name="Button active colour" description="GoalAdvent and Galaxy themes: pressed and selected tile colour." color]
 vec4 S_ButtonActiveColour = vec4(0.21, 0.21, 0.26, 1.0);
-[Setting category="Appearance" name="Text colour" description="Dashboard text colour." color]
+[Setting category="Appearance" name="Text colour" description="Dashboard text colour in every theme." color]
 vec4 S_ButtonTextColour = vec4(0.92, 0.92, 0.95, 1.0);
 
 // UI size presets, matching event-calendar-dev. Member names are what the
@@ -64,11 +64,39 @@ float UiScaleValue(EUiScale s) {
     return 1.25f; // Large
 }
 
-[Setting category="Appearance" name="Glass Opacity" description="Galaxy theme only: window tint strength. Lower values let more of the game show through." min=0.15 max=0.80 if="g_Theme Galaxy"]
+[Setting category="Appearance" name="Glass Opacity" description="Galaxy theme only: window tint strength. Lower values let more of the game show through." min=0.15 max=0.80 if="S_Theme Galaxy"]
 float S_GlassOpacity = 0.45f;
 
+[Setting category="Appearance" name="Button opacity" description="Galaxy theme only: frost strength of buttons, tabs and calendar tiles. Lower values are clearer glass." min=0.05 max=0.60 if="S_Theme Galaxy"]
+float S_ButtonOpacity = 0.14f;
+
 // Galaxy is chosen only from the UI Theme dropdown - no separate toggle.
-bool GlassTheme() { return g_Theme == UiTheme::Galaxy; }
+bool GalaxyTheme() { return S_Theme == UiTheme::Galaxy; }
+bool ClassicTheme() { return S_Theme == UiTheme::Classic; }
+bool GlassTheme() { return GalaxyTheme(); }
+
+// Both sliders are clamped again in code: an out-of-range value saved by an
+// older or hand-edited Settings.ini must never break the palette.
+float GlassAlpha() {
+    float a = S_GlassOpacity;
+    if (a < 0.15f) a = 0.15f;
+    if (a > 0.80f) a = 0.80f;
+    return a;
+}
+
+float ButtonAlpha() {
+    float a = S_ButtonOpacity;
+    if (a < 0.05f) a = 0.05f;
+    if (a > 0.60f) a = 0.60f;
+    return a;
+}
+
+// One display name for the debug window, the log line and the clipboard block.
+string ThemeName() {
+    if (GalaxyTheme()) return "Galaxy glass";
+    if (ClassicTheme()) return "Classic stock";
+    return "GoalAdvent dark";
+}
 
 [Setting category="Advanced" name="QA preview" description="Dev only: 0 off, 1 all days done, 2 CP tier mix, 3 finale only. Fills the dashboard with a mock 25-day season; preview data is never saved or submitted." min=0 max=3 if="S_Advanced"]
 int S_QaPreview = 0;
@@ -100,7 +128,7 @@ int S_MapDayOverride = 0;
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "1.0.8-dev";
+const string PLUGIN_VERSION = "1.0.9-dev";
 
 // ---------------------------------------------------------------------------
 // Tuning

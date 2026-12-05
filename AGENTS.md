@@ -111,7 +111,8 @@ editing code. The broader workspace rules also apply:
   the single place to extend when adding a new diagnostic field.
 - There is NO in-plugin settings window. All options are `[Setting]` globals in
   `Config.as`, edited only in Openplanet -> Settings -> Plugins -> GoalAdvent 2026.
-  `Glass Opacity` uses min/max there; changing it updates the palette next frame.
+  `Glass Opacity` and `Button opacity` use min/max there; changing either
+  updates the palette on the next frame.
 - `Show advanced settings` (`S_Advanced`, default off) is the master gate for
   dev/test/admin controls. Eight options are `if="S_Advanced"` and live in the
   `Advanced` category: QA preview, debug overlay, test mode, map UID/day
@@ -231,16 +232,29 @@ editing code. The broader workspace rules also apply:
   before `UI::Begin()` in `RenderDashboard()` - the window background is
   painted inside `Begin`, so pushing after it leaves opacity ineffective.
 - Three themes share the **same layout**: `Classic`, `GoalAdvent` and `Galaxy`,
-  selected with the single `UI Theme` dropdown (`g_Theme`). Galaxy is NOT
-  controlled by a separate toggle (`S_GalaxyOn` was removed); `GlassTheme()`
-  only checks `g_Theme == UiTheme::Galaxy`. `Glass Opacity` is `if=`-gated for
-  Galaxy. `Theme.as` holds `ThemePalette` and `RefreshPalette()`. UI code reads
-  colours only through `Gold()`, `TextMain()`, `g_palette.*` wrappers - never
-  hard-code a colour in a layout function.
-  `Render()` and `RenderDashboard()` call `RefreshPalette()` before drawing.
-  Galaxy is the default and keeps the original grey tiles; the grey active-tab
-  look is unchanged. Tabs read their
-  colours from `g_palette.tab*`; there are no white hardcoded tab colours.
+  selected with the single `UI Theme` dropdown (`S_Theme`). Galaxy is NOT
+  controlled by a separate toggle (`S_GalaxyOn` was removed); `GlassTheme()`/
+  `GalaxyTheme()` only check `S_Theme == UiTheme::Galaxy`. `Glass Opacity` and
+  `Button opacity` are both `if=`-gated for Galaxy and clamped again by
+  `GlassAlpha()`/`ButtonAlpha()`. `Theme.as` holds `ThemePalette` and
+  `RefreshPalette()`. UI code reads colours only through `Gold()`,
+  `TextMain()`, `g_palette.*` wrappers - never hard-code a colour in a layout
+  function. `Render()` and `RenderDashboard()` call `RefreshPalette()` before
+  drawing.
+  - **Classic is the stock Openplanet look**, the same approach as
+    `event-calendar-dev`: `SetClassic()` reads `UI::GetStyleColor()` for
+    window, child, button, border, text and tab colours, `GlassButton()` returns
+    a plain `UI::Button`, the tab row uses the stock tab fill and the accent bar
+    is skipped. Never invent a blue palette there again - pushing the stock
+    values is a no-op, which is exactly why the theme looks native.
+  - **GoalAdvent and Galaxy are the custom skins** and the only themes driven by
+    the `Button colour` / `Button hover colour` / `Button active colour`
+    settings. Those settings were dead once (nothing read `g_palette.buttonBg`);
+    tiles now read `S_ButtonColour` / `S_ButtonActiveColour`, so keep them wired.
+  - Galaxy uses the window tint as the only dark layer: children, columns and
+    the grid are `alpha = 0`, tiles/buttons are white frost at `Button Alpha`.
+    Stacking an opaque child on the window was what made `Glass Opacity` look
+    inert. Tab fills come from `g_palette.tab*`; no white hardcoded tab colours.
   Calendar tiles carry **no corner checkmarks or tier dots**, and every day
   uses the same centre icon: a snowflake in `DayColour(day)` (the finale keeps
   the trophy). Only that glyph carries the day colour - the tile background,
