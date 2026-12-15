@@ -825,7 +825,7 @@ async function workerGuardChecks() {
 
 // --- optional live checks ---------------------------------------------------
 async function liveChecks() {
-  const base = 'https://goalmas.tomekdot-goalmas.workers.dev';
+  const base = 'https://goalmas.tomekdot.workers.dev';
   try {
     const rootRes = await fetch(base + '/');
     const rootJson = await rootRes.json();

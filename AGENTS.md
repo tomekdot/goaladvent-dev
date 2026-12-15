@@ -73,7 +73,7 @@ editing code. The broader workspace rules also apply:
   any UI path (`SyncNow()`, buttons). Direct calls are only valid inside
   coroutines (`AutoSyncLoop`, `Coroutine_SubmitCp`). Calling it from `Render()`
   throws `Attempted to suspend in script context that does not support suspension`.
-- Backend is live at `https://goalmas.tomekdot-goalmas.workers.dev` and baked
+- Backend is live at `https://goalmas.tomekdot.workers.dev` and baked
   into `DEFAULT_API_URL` in `Config.as`, so sync mode 2 is automatic for every
   player. D1 `goalmas` ID is in `backend/wrangler.toml`; redeploy with
   `wrangler deploy` from `backend/`.

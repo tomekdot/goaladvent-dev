@@ -27,10 +27,10 @@ data: Cloudflare worker and D1 name `goalmas`, the API URL, the save file
 Live endpoints:
 
 ```
-Worker root:   https://goalmas.tomekdot-goalmas.workers.dev/
-State:         https://goalmas.tomekdot-goalmas.workers.dev/state?accountId=<id>
-Submit:        POST https://goalmas.tomekdot-goalmas.workers.dev/submit
-Admin page:    https://goalmas.tomekdot-goalmas.workers.dev/admin?token=<ADMIN_TOKEN>
+Worker root:   https://goalmas.tomekdot.workers.dev/
+State:         https://goalmas.tomekdot.workers.dev/state?accountId=<id>
+Submit:        POST https://goalmas.tomekdot.workers.dev/submit
+Admin page:    https://goalmas.tomekdot.workers.dev/admin?token=<ADMIN_TOKEN>
 D1 account:    https://dash.cloudflare.com/2975602b6ae7dc883884858d1b5ce4bf/database/d1
 D1 database:   goalmas  (id in backend/wrangler.toml)
 ```
@@ -439,7 +439,7 @@ Log:           C:\Users\tomekdot\Openplanet4\Openplanet.log
 Checker:       C:\Users\tomekdot\AppData\Local\Temp\opencode\goalmas_check.js
 Repo:          https://github.com/tomekdot/goaladvent-dev
 Releases:      https://github.com/tomekdot/goaladvent-dev/releases
-Worker:        https://goalmas.tomekdot-goalmas.workers.dev
+Worker:        https://goalmas.tomekdot.workers.dev
 D1 database:   goalmas
 Event dates:   1-25 December 2026 UTC (strict, 02:00 rollover, no January window)
 ```

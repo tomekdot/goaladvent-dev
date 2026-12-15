@@ -3,13 +3,13 @@
 Already deployed for this project. The live endpoint is:
 
 ```
-https://goalmas.tomekdot-goalmas.workers.dev
+https://goalmas.tomekdot.workers.dev
 ```
 
 Read-only admin panel (requires the ADMIN_TOKEN secret in the query string):
 
 ```
-https://goalmas.tomekdot-goalmas.workers.dev/admin?token=<ADMIN_TOKEN>
+https://goalmas.tomekdot.workers.dev/admin?token=<ADMIN_TOKEN>
 ```
 
 Raw D1 tables in the Cloudflare dashboard:

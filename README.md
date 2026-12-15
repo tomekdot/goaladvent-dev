@@ -170,9 +170,9 @@ Redeployment steps: [backend/DEPLOY.md](backend/DEPLOY.md).
 
 ### Live database
 
-- 📊 Read-only admin page: `https://goalmas.tomekdot-goalmas.workers.dev/admin?token=<ADMIN_TOKEN>` (players, bounties, learned map UIDs, recent events). The token is a Worker secret and is deliberately **not** stored in this repo.
+- 📊 Read-only admin page: `https://goalmas.tomekdot.workers.dev/admin?token=<ADMIN_TOKEN>` (players, bounties, learned map UIDs, recent events). The token is a Worker secret and is deliberately **not** stored in this repo.
 - 🧰 Raw D1 tables: Cloudflare dashboard → Workers & Pages → D1 → `goalmas`.
-- ☁️ Worker health check: `https://goalmas.tomekdot-goalmas.workers.dev/`
+- ☁️ Worker health check: `https://goalmas.tomekdot.workers.dev/`
 
 The reset route is restricted to the owner account and the admin secret. A player cannot reset anyone's progress.
 

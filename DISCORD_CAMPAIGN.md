@@ -11,7 +11,7 @@ The 1 December post is therefore installation and hype only.
 
 | Task | Status / note |
 |---|---|
-| Deploy the Cloudflare worker | Done - `https://goalmas.tomekdot-goalmas.workers.dev` |
+| Deploy the Cloudflare worker | Done - `https://goalmas.tomekdot.workers.dev` |
 | Bake the URL into `DEFAULT_API_URL` | Done in `src/Config.as`; all players get online sync with no setup |
 | Set `S_EventServerKeyword` to the event server | Set to `pursuit` - change in Openplanet settings if the server uses a different name |
 | Push a `v*` tag so Actions builds the package | Done - releases publish `goaladvent-dev.op` |
@@ -133,4 +133,4 @@ Titles and hints are in `src/Calendar.as` (`g_titles`, `g_hints`).
 
 - Releases: https://github.com/tomekdot/goaladvent-dev/releases
 - Full technical docs: `DOCS.md` in this repository
-- Worker health: https://goalmas.tomekdot-goalmas.workers.dev/
+- Worker health: https://goalmas.tomekdot.workers.dev/

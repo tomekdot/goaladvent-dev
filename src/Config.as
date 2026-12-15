@@ -9,7 +9,7 @@
 enum UiTheme { Classic, GoalAdvent, Galaxy }
 
 [Setting category="Appearance" name="UI Theme" description="Classic = stock Openplanet look; GoalAdvent = matte carbon; Galaxy = transparent glass."]
-UiTheme S_Theme = UiTheme::Galaxy;
+UiTheme S_Theme = UiTheme::Classic;
 
 // Master gate for developer and admin controls. Leave it off for normal play:
 // the settings panel then only shows options that matter during the event.
@@ -300,7 +300,7 @@ const string SYNC_SUBFOLDER = "GoalAdvent";
 
 // Deployed worker URL. Paste it here once and every player syncs with no setup:
 // the plugin switches to HTTP mode automatically when this is not empty.
-const string DEFAULT_API_URL = "https://goalmas.tomekdot-goalmas.workers.dev";
+const string DEFAULT_API_URL = "https://goalmas.tomekdot.workers.dev";
 
 // ---------------------------------------------------------------------------
 // Windows
