@@ -204,6 +204,13 @@ class ThemePalette {
 
 ThemePalette g_palette;
 
+// One rounding language for the whole dashboard, matching the soft look of
+// map-search-dev and event-calendar-dev: lightly rounded corners everywhere
+// instead of hard 0 px edges.
+const float ROUND_WINDOW = 4.0f;
+const float ROUND_FRAME  = 3.0f;
+const float ROUND_TAB    = 3.0f;
+
 void RefreshPalette() {
     if (GalaxyTheme()) g_palette.SetTransparentGlass();
     else if (ClassicTheme()) g_palette.SetClassic();

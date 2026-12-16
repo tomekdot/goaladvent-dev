@@ -373,9 +373,9 @@ check('no duplicate notification toast', !/UI::ShowNotification/.test(allSrc) &&
   /g_bannerTimer = 6\.0f;/.test(src['Sync.as']) &&
   !/if \(S_Notifications\) \{/.test(src['Sync.as']));
 // --- tab bar ---------------------------------------------------------------
-check('tab bar is a segmented control, not four boxes',
-  /rowDl\.AddRectFilled\(vec4\(tr\.x, tr\.y \+ tr\.w - 2\.0f \* UiK\(\), tr\.z, 2\.0f \* UiK\(\)\)/.test(uias) &&
-  /UI::Col::Button, active \? fill : vec4\(0, 0, 0, 0\)/.test(uias) &&
+check('tab bar uses the theme tab fills instead of a custom tint',
+  /UI::Col::Button, active \? g_palette\.tabActiveBg : vec4\(0, 0, 0, 0\)/.test(uias) &&
+  /UI::Col::Text, active \? g_palette\.tabActiveText : TextMuted\(\)/.test(uias) &&
   /rowDl\.AddLine\(vec2\(rowPos\.x, rowPos\.y \+ tabH \+ 1\.0f \* UiK\(\)\)/.test(uias));
 check('sync action is a labelled pill, not a lone glyph',
   /\(g_syncing \? "\.\.\." : "SYNC"\) \+ "##topSync"/.test(uias) &&
@@ -852,6 +852,19 @@ async function liveChecks() {
     check('live worker reachable', false, e.message);
   }
 }
+
+// --- Style and theme guards -------------------------------------------------
+// One rounding language across the dashboard (same soft look as
+// map-search-dev and event-calendar-dev): no hard 0 px rounding pushes.
+check('UI uses the shared rounding constants', !/Rounding,\s*0\.0f/.test(src['UI.as'] || ''));
+check('rounding constants are defined once',
+  (allSrc.match(/const float ROUND_WINDOW/g) || []).length === 1 &&
+  (allSrc.match(/const float ROUND_FRAME/g) || []).length === 1);
+// The theme dropdown shows the palette's real name.
+check('theme enum exposes Obsidian', /enum UiTheme \{ Classic, Obsidian, Galaxy \}/.test(allSrc));
+// Full-row podium fills fought the players' own nickname colours; only the
+// rank number keeps the medal tint.
+check('leaderboard podium does not repaint whole rows', !/medal\s*=\s*Gold\(\)/.test(src['UI.as'] || ''));
 
 (async () => {
   await workerGuardChecks();

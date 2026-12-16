@@ -6,9 +6,9 @@
 // ---------------------------------------------------------------------------
 // Appearance
 // ---------------------------------------------------------------------------
-enum UiTheme { Classic, GoalAdvent, Galaxy }
+enum UiTheme { Classic, Obsidian, Galaxy }
 
-[Setting category="Appearance" name="UI Theme" description="Classic = stock Openplanet look; GoalAdvent = matte carbon; Galaxy = transparent glass."]
+[Setting category="Appearance" name="UI Theme" description="Classic = stock Openplanet look; Obsidian = matte carbon; Galaxy = transparent glass."]
 UiTheme S_Theme = UiTheme::Classic;
 
 // Master gate for developer and admin controls. Leave it off for normal play:
@@ -128,7 +128,7 @@ int S_MapDayOverride = 0;
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "1.0.9-dev";
+const string PLUGIN_VERSION = "1.1.0-dev";
 
 // ---------------------------------------------------------------------------
 // Tuning

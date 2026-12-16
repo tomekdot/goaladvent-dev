@@ -8,7 +8,7 @@ bool g_selectedInit = false;
 
 // One type scale for the whole dashboard - every text call uses one of these.
 float FS_LABEL = 13.0f;   // labels, captions
-float FS_BODY = 15.0f;    // values, sentences, table rows
+float FS_BODY = 16.0f;    // values, sentences, table rows (matches event-calendar-dev's base font)
 float FS_TITLE = 18.0f;   // day title, app name, section headers
 
 float g_uiScale = 1.5f;
@@ -36,7 +36,7 @@ void ApplyUiScale() {
     g_uiScale = ComputeUiScale();
     g_uiK = g_uiScale / 1.5f;
     FS_LABEL = 13.0f * g_uiScale;
-    FS_BODY  = 15.0f * g_uiScale;
+    FS_BODY  = 16.0f * g_uiScale;
     FS_TITLE = 18.0f * g_uiScale;
 }
 
@@ -101,15 +101,6 @@ vec4 DayColour(int day) {
 string[] TabNames() {
     string[] names = { "CALENDAR", "LEADERBOARD", "LIVE FEED", "BOUNTIES" };
     return names;
-}
-
-// Each tab carries the same kind of colour cue as a calendar tile, so the
-// active tab is recognisable without relying on a white fill.
-vec4 TabTint(int index) {
-    if (index == 0) return Gold();
-    if (index == 1) return Teal();
-    if (index == 2) return Emerald();
-    return Purple();
 }
 
 // Tab row geometry, shared by the drawing code and the window-width floor.
@@ -269,7 +260,7 @@ void DrawSectionHeader(const string &in title, const string &in suffix = "") {
 // event-calendar-dev: pushing nothing is what makes it look stock.
 bool GlassButton(const string &in label, vec2 size = vec2(0, 0)) {
     if (ClassicTheme()) return UI::Button(label, size);
-    UI::PushStyleVar(UI::StyleVar::FrameRounding, 0.0f);
+    UI::PushStyleVar(UI::StyleVar::FrameRounding, ROUND_FRAME);
     UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 1.0f);
     UI::PushStyleColor(UI::Col::Border, g_palette.tileEdge);
     UI::PushStyleColor(UI::Col::Button, g_palette.tileBg);
@@ -289,15 +280,20 @@ void PushDashboardStyle() {
     UI::PushStyleVar(UI::StyleVar::WindowPadding, vec2(14.0f * UiK(), 12.0f * UiK()));
     UI::PushStyleVar(UI::StyleVar::ItemSpacing, vec2(10.0f * UiK(), 8.0f * UiK()));
     UI::PushStyleVar(UI::StyleVar::FramePadding, vec2(8.0f * UiK(), 4.0f * UiK()));
-    UI::PushStyleVar(UI::StyleVar::WindowRounding, 0.0f);
-    UI::PushStyleVar(UI::StyleVar::ChildRounding, 0.0f);
-    UI::PushStyleVar(UI::StyleVar::FrameRounding, 0.0f);
-    UI::PushStyleVar(UI::StyleVar::GrabRounding, 0.0f);
-    UI::PushStyleVar(UI::StyleVar::TabRounding, 0.0f);
+    UI::PushStyleVar(UI::StyleVar::WindowRounding, ROUND_WINDOW);
+    UI::PushStyleVar(UI::StyleVar::ChildRounding, ROUND_WINDOW);
+    UI::PushStyleVar(UI::StyleVar::FrameRounding, ROUND_FRAME);
+    UI::PushStyleVar(UI::StyleVar::GrabRounding, ROUND_FRAME);
+    UI::PushStyleVar(UI::StyleVar::TabRounding, ROUND_TAB);
     UI::PushStyleVar(UI::StyleVar::ChildBorderSize, 1.0f);
     UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 1.0f);
     UI::PushStyleVar(UI::StyleVar::TabBorderSize, 0.0f);
     UI::PushStyleVar(UI::StyleVar::TabBarBorderSize, 0.0f);
+
+    // Classic is the stock Openplanet look: push no colour overrides at all,
+    // exactly like event-calendar-dev does for its Classic theme. Geometry
+    // stays pushed because the dashboard layout is measured around it.
+    if (ClassicTheme()) return;
 
     UI::PushStyleColor(UI::Col::WindowBg, g_palette.windowBg);
     UI::PushStyleColor(UI::Col::ChildBg, g_palette.containerBg);
@@ -317,7 +313,7 @@ void PushDashboardStyle() {
 }
 
 void PopDashboardStyle() {
-    UI::PopStyleColor(15);
+    if (!ClassicTheme()) UI::PopStyleColor(15);
     UI::PopStyleVar(12);
 }
 
@@ -386,7 +382,7 @@ bool DrawCenteredDayTile(int day, const string &in icon, const string &in label,
     vec4 em = Emerald();
     UI::PushStyleVar(UI::StyleVar::FrameBorderSize,
                      isSelected ? 2.0f : (cpTier > 0 || completed ? 2.0f : 1.0f));
-    UI::PushStyleVar(UI::StyleVar::FrameRounding, 0.0f);
+    UI::PushStyleVar(UI::StyleVar::FrameRounding, ROUND_FRAME);
     vec4 edgeCol = g_palette.tileEdge;
     // Selection border is enough; no corner badges are drawn over the tiles.
     vec4 borderCol = isSelected
@@ -637,7 +633,7 @@ void RenderDayAction(int day) {
 
     if (locked || IsOffDay(day)) {
         UI::BeginDisabled(true);
-        UI::PushStyleVar(UI::StyleVar::FrameRounding, 0.0f);
+        UI::PushStyleVar(UI::StyleVar::FrameRounding, ROUND_FRAME);
         UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 1.0f);
         UI::PushStyleColor(UI::Col::Border, g_palette.tileEdge);
         UI::PushStyleColor(UI::Col::Button, vec4(0.0f, 0.0f, 0.0f, 0.35f));
@@ -746,7 +742,7 @@ void RenderDayBar(int day) {
     UI::PushFontSize(FS_BODY);
     if (locked || IsOffDay(day)) {
         UI::BeginDisabled(true);
-        UI::PushStyleVar(UI::StyleVar::FrameRounding, 0.0f);
+        UI::PushStyleVar(UI::StyleVar::FrameRounding, ROUND_FRAME);
         UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 1.0f);
         UI::PushStyleColor(UI::Col::Border, g_palette.tileEdge);
         UI::PushStyleColor(UI::Col::Button, vec4(0.0f, 0.0f, 0.0f, 0.35f));
@@ -998,13 +994,10 @@ void RenderLeaderboardTab() {
                 if (mine) {
                     UI::TableSetBgColor(UI::TableBgTarget::RowBg0, Tone(Navy()));
                     UI::TableSetBgColor(UI::TableBgTarget::RowBg1, Tone(Navy()));
-                } else if (i < 3) {
-                    vec4 medal = Bronze();
-                    if (i == 0) medal = Gold();
-                    else if (i == 1) medal = Silver();
-                    UI::TableSetBgColor(UI::TableBgTarget::RowBg0, Tone(medal));
-                    UI::TableSetBgColor(UI::TableBgTarget::RowBg1, Tone(medal));
                 }
+                // The podium is marked by the rank colour and the medal tint of
+                // the number only: a full gold/silver/bronze row competed with
+                // the players' own nickname colours and made the table noisy.
                 UI::TableSetColumnIndex(0);
                 if (i < 3) TextTone(i == 0 ? Gold() : (i == 1 ? Silver() : Bronze()), tostring(int(i) + 1));
                 else if (mine) TextTone(IceBlue(), tostring(int(i) + 1));
@@ -1245,7 +1238,7 @@ void RenderWorkspace() {
 
         UI::PushFontSize(FS_BODY);
         UI::PushStyleVar(UI::StyleVar::FramePadding, vec2(10.0f * UiK(), 4.0f * UiK()));
-        UI::PushStyleVar(UI::StyleVar::FrameRounding, 0.0f);
+        UI::PushStyleVar(UI::StyleVar::FrameRounding, ROUND_FRAME);
         UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 1.0f);
         UI::PushStyleVar(UI::StyleVar::ItemSpacing, vec2(4.0f * UiK(), 8.0f * UiK()));
 
@@ -1266,33 +1259,17 @@ void RenderWorkspace() {
         for (int i = 0; i < int(tabNames.Length); i++) {
             if (i > 0) UI::SameLine(0, TabGap());
             bool active = (g_activeTab == i);
-            // Segmented control: no box per tab. The active tab is a soft tinted
-            // fill with a 2 px accent bar on the bottom edge, inactive tabs are
-            // flat text that only lights up on hover. Borders stay transparent
-            // so the row reads as one bar instead of four separate buttons.
-            vec4 tint = TabTint(i);
-            vec4 fill = vec4(tint.x * 0.20f, tint.y * 0.20f, tint.z * 0.20f, 0.90f);
-            vec4 labelCol = active ? tint : TextMuted();
-            // Classic keeps the stock tab fill and text, so the row matches the
-            // rest of Openplanet; the tint and the accent bar are themed details.
-            if (ClassicTheme()) {
-                fill = g_palette.tabActiveBg;
-                labelCol = active ? g_palette.tabActiveText : TextMuted();
-            }
-
+            // Standard tab look in every theme: the active tab uses the theme's
+            // tab fill and tab text, inactive tabs stay flat and only light up
+            // on hover. No tinted segmented fill and no accent bar.
             UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 0.0f);
-            UI::PushStyleColor(UI::Col::Button, active ? fill : vec4(0, 0, 0, 0));
-            UI::PushStyleColor(UI::Col::ButtonHovered, active ? fill : g_palette.tabHoverBg);
-            UI::PushStyleColor(UI::Col::ButtonActive, active ? fill : g_palette.tabHoverBg);
-            UI::PushStyleColor(UI::Col::Text, labelCol);
+            UI::PushStyleColor(UI::Col::Button, active ? g_palette.tabActiveBg : vec4(0, 0, 0, 0));
+            UI::PushStyleColor(UI::Col::ButtonHovered, g_palette.tabHoverBg);
+            UI::PushStyleColor(UI::Col::ButtonActive, g_palette.tabHoverBg);
+            UI::PushStyleColor(UI::Col::Text, active ? g_palette.tabActiveText : TextMuted());
             float tw = TabButtonWidth(tabNames[i]) + extra;
             if (UI::Button(tabNames[i] + "##tab" + tostring(i), vec2(tw, tabH))) {
                 g_activeTab = i;
-            }
-            vec4 tr = UI::GetItemRect();
-            if (active && !ClassicTheme()) {
-                rowDl.AddRectFilled(vec4(tr.x, tr.y + tr.w - 2.0f * UiK(), tr.z, 2.0f * UiK()),
-                                    tint);
             }
             UI::PopStyleColor(4);
             UI::PopStyleVar();
