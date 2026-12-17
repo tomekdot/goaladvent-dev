@@ -1,4 +1,4 @@
-# GoalAdvent 2026 - full technical documentation
+# GoalAdvent - full technical documentation
 
 This file is the complete reference for the project. For the player-facing
 overview see [README.md](README.md); for deployment commands see
@@ -10,7 +10,7 @@ overview see [README.md](README.md); for deployment commands see
 
 | Item | Value |
 |---|---|
-| Display name | GoalAdvent 2026 |
+| Display name | GoalAdvent |
 | Folder / repo / package id | `goaladvent-dev` |
 | GitHub | https://github.com/tomekdot/goaladvent-dev |
 | Default branch | `main` |
@@ -48,8 +48,8 @@ Create it with `wrangler secret put ADMIN_TOKEN` from `backend/`.
 3. Reload scripts with `F3 -> Developer -> Reload Scripts`, or restart the game
    after a folder move so stale load errors clear.
 4. The dashboard opens on start (`S_ShowOnStart = true`). It can also be opened
-   from the Openplanet menu item `GoalAdvent 2026`.
-5. Settings are edited in `Openplanet -> Settings -> Plugins -> GoalAdvent 2026`.
+   from the Openplanet menu item `GoalAdvent`.
+5. Settings are edited in `Openplanet -> Settings -> Plugins -> GoalAdvent`.
    There is no in-plugin settings window.
 6. Verify the log:
    ```
@@ -441,5 +441,5 @@ Repo:          https://github.com/tomekdot/goaladvent-dev
 Releases:      https://github.com/tomekdot/goaladvent-dev/releases
 Worker:        https://goalmas.tomekdot.workers.dev
 D1 database:   goalmas
-Event dates:   1-25 December 2026 UTC (strict, 02:00 rollover, no January window)
+Event dates:   1-25 December, every year, UTC (strict, 02:00 rollover, no January window)
 ```

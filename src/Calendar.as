@@ -92,14 +92,38 @@ bool IsPremiereDay(int day) {
 // ---------------------------------------------------------------------------
 // Moon phase (offline, no data file): synodic month counted from the new moon
 // of 2000-01-06 18:14 UTC. Accurate to about a day, plenty for a tile caption.
+// The event is not tied to one year, so its reference date is December of the
+// current event year instead of a fixed 2026 timestamp.
 // ---------------------------------------------------------------------------
 const double SYNODIC_DAYS = 29.530588853;
 const int64 NEW_MOON_REF = 947182440;     // 2000-01-06 18:14 UTC
-const int64 EVENT_DAY1_UTC = 1796083200;  // 2026-12-01 00:00 UTC
+
+// Event year: the current one. January still belongs to the December that
+// just ended, so it looks one year back.
+int EventYear() {
+    Time::Info now = Time::ParseUTC(Time::Stamp);
+    return now.Month < 2 ? now.Year - 1 : now.Year;
+}
+
+// Days since 1970-01-01 for a Gregorian date (Howard Hinnant's days_from_civil):
+// this Openplanet build has no date-to-timestamp constructor.
+int64 DaysFromCivil(int y, int m, int d) {
+    y -= m <= 2 ? 1 : 0;
+    int era = (y >= 0 ? y : y - 399) / 400;
+    int yoe = y - era * 400;
+    int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return int64(era) * 146097 + int64(doe) - 719468;
+}
+
+// Unix timestamp of 1 December 00:00 UTC of the event year.
+int64 EventDay1Utc() {
+    return DaysFromCivil(EventYear(), 12, 1) * 86400;
+}
 
 // Moon age in days (0 = new moon) at noon UTC of the given event day.
 double MoonAge(int day) {
-    int64 stamp = EVENT_DAY1_UTC + int64(day - 1) * 86400 + 43200;
+    int64 stamp = EventDay1Utc() + int64(day - 1) * 86400 + 43200;
     double days = double(stamp - NEW_MOON_REF) / 86400.0;
     double age = days - Math::Floor(days / SYNODIC_DAYS) * SYNODIC_DAYS;
     return age;

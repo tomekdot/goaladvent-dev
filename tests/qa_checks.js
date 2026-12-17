@@ -1,4 +1,4 @@
-// GoalAdvent 2026 QA gate. No dependencies: node tests/qa_checks.js [--live]
+// GoalAdvent QA gate. No dependencies: node tests/qa_checks.js [--live]
 // Writes tests/qa-result.json, which the plugin shows in its debug panel.
 
 const fs = require('fs');
@@ -376,7 +376,8 @@ check('no duplicate notification toast', !/UI::ShowNotification/.test(allSrc) &&
 check('tab bar uses the theme tab fills instead of a custom tint',
   /UI::Col::Button, active \? g_palette\.tabActiveBg : vec4\(0, 0, 0, 0\)/.test(uias) &&
   /UI::Col::Text, active \? g_palette\.tabActiveText : TextMuted\(\)/.test(uias) &&
-  /rowDl\.AddLine\(vec2\(rowPos\.x, rowPos\.y \+ tabH \+ 1\.0f \* UiK\(\)\)/.test(uias));
+  // Flat row on purpose: no hairline under the tabs (the old accent strip).
+  !/rowDl\.AddLine\(vec2\(rowPos\.x, rowPos\.y \+ tabH/.test(uias));
 check('sync action is a labelled pill, not a lone glyph',
   /\(g_syncing \? "\.\.\." : "SYNC"\) \+ "##topSync"/.test(uias) &&
   !/Icons::Refresh\) \+ "##topSync"/.test(uias) &&

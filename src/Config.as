@@ -20,11 +20,11 @@ bool S_Advanced = false;
 // as the Event Calendar plugin). No extra window is needed.
 // Colour settings use the `color` flag, like event-calendar-dev, so Openplanet
 // shows a colour picker instead of four raw numbers.
-[Setting category="Appearance" name="Button colour" description="GoalAdvent and Galaxy themes: button and calendar tile base colour. Classic uses the stock Openplanet colours." color]
+[Setting category="Appearance" name="Button colour" description="Obsidian and Galaxy themes: button and calendar tile base colour. Classic uses the stock Openplanet colours." color]
 vec4 S_ButtonColour = vec4(0.11, 0.11, 0.14, 1.0);
-[Setting category="Appearance" name="Button hover colour" description="GoalAdvent and Galaxy themes: button and calendar tile hover colour." color]
+[Setting category="Appearance" name="Button hover colour" description="Obsidian and Galaxy themes: button and calendar tile hover colour." color]
 vec4 S_ButtonHoverColour = vec4(0.17, 0.17, 0.21, 1.0);
-[Setting category="Appearance" name="Button active colour" description="GoalAdvent and Galaxy themes: pressed and selected tile colour." color]
+[Setting category="Appearance" name="Button active colour" description="Obsidian and Galaxy themes: pressed and selected tile colour." color]
 vec4 S_ButtonActiveColour = vec4(0.21, 0.21, 0.26, 1.0);
 [Setting category="Appearance" name="Text colour" description="Dashboard text colour in every theme." color]
 vec4 S_ButtonTextColour = vec4(0.92, 0.92, 0.95, 1.0);
@@ -95,7 +95,7 @@ float ButtonAlpha() {
 string ThemeName() {
     if (GalaxyTheme()) return "Galaxy glass";
     if (ClassicTheme()) return "Classic stock";
-    return "GoalAdvent dark";
+    return "Obsidian matte";
 }
 
 [Setting category="Advanced" name="QA preview" description="Dev only: 0 off, 1 all days done, 2 CP tier mix, 3 finale only. Fills the dashboard with a mock 25-day season; preview data is never saved or submitted." min=0 max=3 if="S_Advanced"]
@@ -128,7 +128,7 @@ int S_MapDayOverride = 0;
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "1.1.0-dev";
+const string PLUGIN_VERSION = "1.2.0-dev";
 
 // ---------------------------------------------------------------------------
 // Tuning
@@ -253,6 +253,34 @@ const int ELF_VETERAN_DAYS = 10;   // badge threshold, both client and server
 // ---------------------------------------------------------------------------
 [Setting category="General" name="Show dashboard on start" description="Open the GoalAdvent window when the game starts. Turn off to hide it until selected from the menu."]
 bool S_ShowOnStart = true;
+
+[Setting category="General" name="Dim background" description="Darken the game behind the dashboard window. A real blur of the scene is not available to plugins."]
+bool S_DimBackground = true;
+
+[Setting category="General" name="Background image" description="Optional image drawn full-screen behind the dashboard (PNG/JPG/WebP if the loader supports it). A pre-blurred picture fakes the blur a plugin cannot do itself. Leave empty for none."]
+string S_BackgroundImage = "";
+
+[Setting category="General" name="Snow overlay" description="Draw soft animated snow inside the dashboard window."]
+bool S_SnowOverlay = false;
+
+[Setting category="General" name="Snow amount" description="Number of snowflakes in the overlay." min=10 max=120 if="S_SnowOverlay"]
+int S_SnowCount = 45;
+
+[Setting category="General" name="Snow opacity" description="Overall strength of the snow overlay." min=0.05 max=0.8 if="S_SnowOverlay"]
+float S_SnowOpacity = 0.35f;
+
+enum EBackgroundPreset {
+    None   = 0,   // no bundled background
+    Clouds = 1,   // assets/backgrounds/background-1.png
+    Snow   = 2,   // assets/backgrounds/background-2.png
+    Glow   = 3    // assets/backgrounds/background-3.png
+}
+
+[Setting category="General" name="Background preset" description="Bundled transparent background drawn behind the dashboard. The custom image path above overrides it."]
+EBackgroundPreset S_BackgroundPreset = EBackgroundPreset::None;
+
+[Setting category="General" name="Dim strength" description="How dark the background gets behind the window: 0 = clear, 0.8 = almost black." min=0.0 max=0.8 if="S_DimBackground"]
+float S_DimStrength = 0.35f;
 
 [Setting category="Advanced" name="Test mode" description="Dev only: unlock all days and submit test checkpoints. Leave off during the real event." if="S_Advanced"]
 bool S_TestMode = false;

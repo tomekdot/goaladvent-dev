@@ -278,9 +278,11 @@ int DetectGoalHuntDay() {
     if (app is null || app.RootMap is null || app.RootMap.MapInfo is null) return 0;
     string name = string(app.RootMap.MapInfo.Name);
     string mapType = string(app.RootMap.MapType);
-    // A real GoalHuntArena map is the strongest signal. It is authoritative
-    // even when the server/titlepack gate misses (the event keyword and
-    // allowed-titlepack settings are only an anti-cheat convenience).
+    // The titlepack restriction is absolute: detection may only run on
+    // Pursuit / PursuitStadium, even for a GoalHuntArena map from another
+    // titlepack (e.g. TMALL). The arena MapType stays authoritative for the
+    // day, but it no longer bypasses the titlepack gate.
+    if (!OnAllowedTitlepack()) return 0;
     bool arenaMap = IsGoalHuntMapType(mapType);
     if (!arenaMap && !OnEventServer()) return 0;
     if (!arenaMap && !IsGoalHuntMapName(name)) return 0;
@@ -309,6 +311,10 @@ int DetectGoalHuntDay() {
 // keeps every run on a real event day and stops stale mappings from pushing
 // the score onto a day that has not happened yet.
 int ResolveScoringDay() {
+    // Same titlepack gate as detection: no CP is scored on a titlepack other
+    // than the allowed Pursuit / PursuitStadium ones, even when the map name
+    // or a learned UID mapping would resolve a day.
+    if (!OnAllowedTitlepack()) return 0;
     int bucket = CurrentEventDayUtc();
     if (bucket <= 0) return 0;
     if (S_TestMode && S_MapDayOverride >= 1 && S_MapDayOverride <= DAY_COUNT) {

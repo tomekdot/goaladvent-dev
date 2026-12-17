@@ -136,11 +136,16 @@ void RenderInterface() {
     if (g_showCalendar) RenderDashboard();
 }
 
-void RenderMenu() {
-    if (UI::MenuItem(Icons::Calendar + " GoalAdvent 2026", "", g_showCalendar)) {
+// The dashboard lives in the main menu bar, like Event Calendar, so it is one
+// click away and matches how the other Openplanet plugins are opened.
+void RenderMenuMain() {
+    if (UI::MenuItem(Icons::Calendar + " GoalAdvent", "", g_showCalendar)) {
         g_showCalendar = !g_showCalendar;
     }
-    UI::SetItemTooltip("Open the GoalAdvent 2026 dashboard | calendar, bounties and leaderboard.");
+    UI::SetItemTooltip("Open the GoalAdvent dashboard | calendar, bounties and leaderboard.");
+}
+
+void RenderMenu() {
     if (S_Debug && UI::MenuItem(Icons::Info + " Debug", "", g_showDebug)) {
         g_showDebug = !g_showDebug;
     }

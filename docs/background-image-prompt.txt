@@ -1,0 +1,40 @@
+GoalAdvent 2026 - background image prompt
+=========================================
+
+Use this prompt with any image model. The result is drawn full-screen behind
+the GoalAdvent dashboard (Settings -> GoalAdvent -> Background image), so it
+must stay dark and low-contrast: the UI text is drawn on top of it.
+
+
+Main prompt
+-----------
+
+A dark, softly blurred abstract background for a game UI overlay, winter
+advent mood: deep charcoal-navy base, a faint aurora of teal and violet,
+delicate out-of-focus snow bokeh, a subtle warm gold glow in one corner,
+heavy gaussian blur, no text, no logos, no characters, no sharp edges,
+low contrast, smooth gradients, 16:9 wallpaper, high resolution.
+
+
+Variants (append one)
+---------------------
+
+- Obsidian:  almost black carbon, one soft grey-blue light, very low contrast.
+- Galaxy:    frosted glass over deep space, cyan and lavender nebula haze.
+- Winter:    midnight blue, falling snow bokeh, faint moon glow, icy teal.
+
+Negative prompt
+---------------
+
+text, letters, logo, watermark, sharp lines, high contrast, bright white
+areas, faces, cars, buildings, noise, grain, pixel art.
+
+
+Usage
+-----
+
+1. Generate the image (any 16:9 resolution, e.g. 1920x1080).
+2. Save it as PNG or JPG (WebP only if the texture loader accepts it).
+3. Settings -> GoalAdvent -> Background image: paste the full file path.
+4. "Dim background" adds a dark veil on top; lower "Dim strength" if the
+   picture should show more.

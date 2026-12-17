@@ -74,7 +74,7 @@ string DebugStateLine() {
     string localDate = tostring(now.Year) + "-" + tostring(now.Month) + "-" + tostring(now.Day);
     bool eventSeason = now.Month == 12 && now.Day <= DAY_COUNT;
     string themeName = GalaxyTheme() ? "galaxy" :
-                       (ClassicTheme() ? "classic" : "goaladvent");
+                       (ClassicTheme() ? "classic" : "obsidian");
     return "version=" + PLUGIN_VERSION + " theme=" + themeName +
            " localDate=" + localDate +
            " eventSeason=" + tostring(eventSeason) +
@@ -203,7 +203,7 @@ void RenderDebugWindow() {
 
     RefreshPalette();
     int flags = UI::WindowFlags::AlwaysAutoResize;
-    if (!UI::Begin(Icons::Info + " GoalAdvent 2026 debug", g_showDebug, flags)) {
+    if (!UI::Begin(Icons::Info + " GoalAdvent debug", g_showDebug, flags)) {
         UI::End();
         return;
     }

@@ -1,4 +1,5 @@
-// GoalAdvent 2026 - one ImGui layout, two colour themes.
+// GoalAdvent - one ImGui layout, two colour themes. The event is not tied to
+// one year: days are bucketed by December month and day only.
 // Only APIs verified against OpenplanetCore.json (1.29.14) are used.
 // Theme.as owns every colour and radius; these wrappers read the active one.
 
@@ -13,6 +14,11 @@ float FS_TITLE = 18.0f;   // day title, app name, section headers
 
 float g_uiScale = 1.5f;
 float g_uiK = 1.0f;
+
+// Optional full-screen background image (S_BackgroundImage). Loaded once per
+// path and reused; an empty path or a failed load keeps the plain backdrop.
+UI::Texture@ g_bgTexture;
+string g_bgTexturePath = "";
 
 float ComputeUiScale() {
     float s = UiScaleValue(S_UIScale);
@@ -202,6 +208,14 @@ vec4 TileBg()    { return g_palette.tileBg; }
 vec4 TileSelectedBg() { return g_palette.tileSelectedBg; }
 vec4 IceBlue()   { return g_palette.iceBlue; }
 
+// Inner surfaces of the dashboard. Obsidian and Classic keep the dark solid
+// rows; in Galaxy they become light washes on the one glass shell, so the
+// whole window reads as a single translucent sheet instead of stacked black
+// cards. Readability comes from the wash plus the thin bright borders.
+vec4 TableRowTint()    { return GalaxyTheme() ? vec4(1.0f, 1.0f, 1.0f, 0.04f) : vec4(0.10f, 0.10f, 0.11f, 0.55f); }
+vec4 TableRowAltTint() { return GalaxyTheme() ? vec4(1.0f, 1.0f, 1.0f, 0.07f) : vec4(0.14f, 0.14f, 0.15f, 0.55f); }
+vec4 DisabledActionBg() { return GalaxyTheme() ? vec4(1.0f, 1.0f, 1.0f, 0.05f) : vec4(0.0f, 0.0f, 0.0f, 0.35f); }
+
 // Checkpoint tier colours: emerald = done, silver = 15 CP, gold = 30 CP.
 vec4 CpTierColour(int tier) {
     if (tier >= 3) return Gold();
@@ -380,8 +394,9 @@ bool DrawCenteredDayTile(int day, const string &in icon, const string &in label,
     // The border still marks a completed day; the tile surface stays light.
     bool completed = DayDone(day);
     vec4 em = Emerald();
-    UI::PushStyleVar(UI::StyleVar::FrameBorderSize,
-                     isSelected ? 2.0f : (cpTier > 0 || completed ? 2.0f : 1.0f));
+    // One thin outline everywhere, the same weight as the Moon Phase
+    // Calendar's day buttons: the old 2 px selected/tier border read as heavy.
+    UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 1.0f);
     UI::PushStyleVar(UI::StyleVar::FrameRounding, ROUND_FRAME);
     vec4 edgeCol = g_palette.tileEdge;
     // Selection border is enough; no corner badges are drawn over the tiles.
@@ -636,7 +651,7 @@ void RenderDayAction(int day) {
         UI::PushStyleVar(UI::StyleVar::FrameRounding, ROUND_FRAME);
         UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 1.0f);
         UI::PushStyleColor(UI::Col::Border, g_palette.tileEdge);
-        UI::PushStyleColor(UI::Col::Button, vec4(0.0f, 0.0f, 0.0f, 0.35f));
+        UI::PushStyleColor(UI::Col::Button, DisabledActionBg());
         UI::PushStyleColor(UI::Col::Text, TextMuted());
         if (locked) {
             UI::Button(FitLabel("AVAILABLE DEC " + tostring(day),
@@ -745,7 +760,7 @@ void RenderDayBar(int day) {
         UI::PushStyleVar(UI::StyleVar::FrameRounding, ROUND_FRAME);
         UI::PushStyleVar(UI::StyleVar::FrameBorderSize, 1.0f);
         UI::PushStyleColor(UI::Col::Border, g_palette.tileEdge);
-        UI::PushStyleColor(UI::Col::Button, vec4(0.0f, 0.0f, 0.0f, 0.35f));
+        UI::PushStyleColor(UI::Col::Button, DisabledActionBg());
         UI::PushStyleColor(UI::Col::Text, TextMuted());
         UI::Button(label, vec2(btnW, rowH));
         if (!locked) {
@@ -966,8 +981,8 @@ void RenderLeaderboardTab() {
 
     int flags = UI::TableFlags::RowBg | UI::TableFlags::PadOuterX |
                 UI::TableFlags::ScrollY | UI::TableFlags::NoSavedSettings;
-    UI::PushStyleColor(UI::Col::TableRowBg, vec4(0.10, 0.10, 0.11, 0.55));
-    UI::PushStyleColor(UI::Col::TableRowBgAlt, vec4(0.14, 0.14, 0.15, 0.55));
+    UI::PushStyleColor(UI::Col::TableRowBg, TableRowTint());
+    UI::PushStyleColor(UI::Col::TableRowBgAlt, TableRowAltTint());
     UI::PushFontSize(FS_BODY);
     // The table fills the remaining height of the content child and scrolls on
     // its own; the main window refuses the wheel, so without ScrollY the rows
@@ -1032,8 +1047,8 @@ void RenderFeedTab() {
 
     int flags = UI::TableFlags::RowBg | UI::TableFlags::PadOuterX |
                 UI::TableFlags::ScrollY | UI::TableFlags::NoSavedSettings;
-    UI::PushStyleColor(UI::Col::TableRowBg, vec4(0.10, 0.10, 0.11, 0.55));
-    UI::PushStyleColor(UI::Col::TableRowBgAlt, vec4(0.14, 0.14, 0.15, 0.55));
+    UI::PushStyleColor(UI::Col::TableRowBg, TableRowTint());
+    UI::PushStyleColor(UI::Col::TableRowBgAlt, TableRowAltTint());
     UI::PushFontSize(FS_BODY);
     if (UI::BeginTable("##goaladventFeedTable", 2, flags, vec2(0, 0))) {
         UI::TableSetupColumn("#", UI::TableColumnFlags::WidthFixed, ColW("100", 36.0f));
@@ -1115,8 +1130,8 @@ void RenderBountyTab() {
 
     int flags = UI::TableFlags::RowBg | UI::TableFlags::PadOuterX |
                 UI::TableFlags::ScrollY | UI::TableFlags::NoSavedSettings;
-    UI::PushStyleColor(UI::Col::TableRowBg, vec4(0.10, 0.10, 0.11, 0.55));
-    UI::PushStyleColor(UI::Col::TableRowBgAlt, vec4(0.14, 0.14, 0.15, 0.55));
+    UI::PushStyleColor(UI::Col::TableRowBg, TableRowTint());
+    UI::PushStyleColor(UI::Col::TableRowBgAlt, TableRowAltTint());
     UI::PushFontSize(FS_BODY);
     if (UI::BeginTable("##goaladventBountyTable", 4, flags, vec2(0, 0))) {
         UI::TableSetupColumn("DAY", UI::TableColumnFlags::WidthFixed, ColW("DAY 25", 68.0f));
@@ -1225,8 +1240,13 @@ void RenderFooter() {
     UI::PopFontSize();
 }
 
+// RenderWorkspace draws the tab row and the tab content directly on the
+// window surface. An opaque child background here read as a lighter band
+// right under the title bar, cutting the title off from the rest of the
+// window, so the workspace stays transparent and each pane paints its own
+// surface.
 void RenderWorkspace() {
-    UI::PushStyleColor(UI::Col::ChildBg, g_palette.containerBg);
+    UI::PushStyleColor(UI::Col::ChildBg, vec4(0.0f, 0.0f, 0.0f, 0.0f));
     // Zero the workspace child padding: PushDashboardStyle() sets 14 px on
     // every child, which silently steals width from the tabs and the grid.
     UI::PushStyleVar(UI::StyleVar::WindowPadding, vec2(0.0f, 0.0f));
@@ -1244,7 +1264,6 @@ void RenderWorkspace() {
 
         float tabH = 30.0f * UiK();
         float syncW = SyncButtonWidth();
-        vec2 rowPos = UI::GetCursorScreenPos();
         float rowW = UI::GetContentRegionAvail().x;
 
         // Spread the spare width evenly across the four tabs, so the row fills
@@ -1255,7 +1274,6 @@ void RenderWorkspace() {
         float rowAvail = rowW - syncW - TabSyncGap() - 3.0f * TabGap() - 12.0f * UiK();
         float extra = Math::Max(0.0f, Math::Floor((rowAvail - needSum) / float(tabNames.Length)));
 
-        UI::DrawList@ rowDl = UI::GetWindowDrawList();
         for (int i = 0; i < int(tabNames.Length); i++) {
             if (i > 0) UI::SameLine(0, TabGap());
             bool active = (g_activeTab == i);
@@ -1275,11 +1293,8 @@ void RenderWorkspace() {
             UI::PopStyleVar();
         }
 
-        // A hairline under the whole row and a short divider before the sync
-        // pill turn the buttons into a tab bar with one clear action on the end.
-        rowDl.AddLine(vec2(rowPos.x, rowPos.y + tabH + 1.0f * UiK()),
-                      vec2(rowPos.x + rowW, rowPos.y + tabH + 1.0f * UiK()),
-                      g_palette.tileEdge, 1.0f * UiK());
+        // No hairline under the tab row: the user reads it as an unwanted
+        // accent strip under the menu. The tabs are separated by spacing only.
 
         // Glass sync pill on the right, in the same tab row. A word beats an
         // icon here: the circular arrow at 28 px read as a stray glyph.
@@ -1307,8 +1322,11 @@ void RenderWorkspace() {
         UI::PopFontSize();
 
         UI::Dummy(vec2(0, 4.0f * UiK()));
+        // The content child scrolls with the wheel (the bar stays hidden), so a
+        // small window can still reach the whole calendar instead of clipping it.
+        int contentFlags = UI::WindowFlags::NoScrollbar;
         if (UI::BeginChild("##goaladventContent", vec2(0, -FooterHeight()),
-                           UI::ChildFlags::None, wsFlags)) {
+                           UI::ChildFlags::None, contentFlags)) {
             if (g_activeTab == 0) RenderCalendarTab();
             else if (g_activeTab == 1) RenderLeaderboardTab();
             else if (g_activeTab == 2) RenderFeedTab();
@@ -1322,9 +1340,161 @@ void RenderWorkspace() {
     UI::PopStyleColor();
 }
 
+// Resolved background image: the custom path wins, then the bundled preset.
+// The preset is a path relative to the plugin folder - that is what the
+// texture loader resolves (the same convention other plugins use for their
+// bundled assets). A custom path is passed through unchanged: absolute paths
+// work, and a relative one is resolved against the plugin folder too.
+string PresetImagePath() {
+    if (S_BackgroundPreset == EBackgroundPreset::Clouds) return "assets/backgrounds/background-1.png";
+    if (S_BackgroundPreset == EBackgroundPreset::Snow) return "assets/backgrounds/background-2.png";
+    if (S_BackgroundPreset == EBackgroundPreset::Glow) return "assets/backgrounds/background-3.png";
+    return "";
+}
+
+string BackgroundImagePath() {
+    if (S_BackgroundImage.Length > 0) {
+        string p = S_BackgroundImage;
+        // A bare file name means one of the bundled backgrounds, so typing
+        // "background-1.png" just works; anything with a separator is a real
+        // path and is passed to the loader unchanged.
+        if (p.IndexOf("/") < 0 && p.IndexOf("\\") < 0) return "assets/backgrounds/" + p;
+        return p;
+    }
+    return PresetImagePath();
+}
+
+// Optional image behind the windows. A plugin can never blur the live game
+// scene, so a pre-blurred picture is the only way to get that look. The
+// texture is loaded once per path and drawn cover-fit, centred, on the
+// background list (behind every window).
+void DrawBackgroundImage() {
+    string bgPath = BackgroundImagePath();
+    if (bgPath.Length == 0) return;
+    if (bgPath != g_bgTexturePath) {
+        // Remember what was requested, not what was loaded: a broken custom
+        // path falls back to the preset without retrying the load every frame.
+        string wanted = bgPath;
+        @g_bgTexture = UI::LoadTexture(bgPath);
+        // A broken custom path must not hide the bundled preset.
+        if (g_bgTexture is null) {
+            string preset = PresetImagePath();
+            if (preset.Length > 0 && preset != bgPath) {
+                bgPath = preset;
+                @g_bgTexture = UI::LoadTexture(bgPath);
+            }
+        }
+        g_bgTexturePath = wanted;
+        if (S_Debug) {
+            string info = g_bgTexture is null
+                ? "failed to load"
+                : (tostring(int(g_bgTexture.GetSize().x)) + "x" +
+                   tostring(int(g_bgTexture.GetSize().y)));
+            print("[goaladvent][DBG] background image: '" + bgPath +
+                  "' preset=" + tostring(int(S_BackgroundPreset)) +
+                  " custom='" + S_BackgroundImage + "' | " + info);
+        }
+    }
+    if (g_bgTexture is null) return;
+    vec2 screen = vec2(float(Display::GetWidth()), float(Display::GetHeight()));
+    if (screen.x <= 0 || screen.y <= 0) return;
+    vec2 tex = g_bgTexture.GetSize();
+    if (tex.x <= 0 || tex.y <= 0) return;
+    float fit = Math::Max(screen.x / tex.x, screen.y / tex.y);
+    vec2 size = tex * fit;
+    vec2 pos = (screen - size) * 0.5f;
+    UI::GetBackgroundDrawList().AddImage(g_bgTexture, pos, size);
+}
+
+// --- snow bokeh overlay ----------------------------------------------------
+// Soft falling snow drawn inside the dashboard window, under the UI items.
+// Ported from a Dear ImGui C++ snippet: every flake is three concentric
+// translucent circles, which reads as out-of-focus bokeh without a shader.
+// The colour stays a cool neutral grey so text and buttons stay readable.
+class SnowFlake {
+    float x;          // 0..1 of the window width
+    float y;          // 0..1 of the window height
+    float radius;     // bokeh radius
+    float speed;      // fall speed per second
+    float swayFreq;   // side sway frequency
+    float swayAmp;    // side sway amplitude
+    float phase;      // sway phase offset
+    float alpha;      // base opacity
+}
+
+array<SnowFlake@> g_snowFlakes;
+int64 g_snowLastMs = 0;
+
+void RenderSnowOverlay(int count, float globalAlpha) {
+    if (count < 1) count = 1;
+    // Rebuild when the configured amount changes (the setting is live).
+    if (int(g_snowFlakes.Length) != count) {
+        g_snowFlakes.Resize(0);
+        for (int i = 0; i < count; i++) {
+            SnowFlake@ f = SnowFlake();
+            f.x        = Math::Rand(0.0f, 1.0f);
+            f.y        = Math::Rand(0.0f, 1.0f);
+            // Bigger flakes read as closer, so they also fall a bit faster.
+            f.radius   = 2.0f + Math::Rand(0.0f, 1.0f) * 6.5f;
+            f.speed    = 0.03f + (f.radius / 8.5f) * 0.08f;
+            f.swayFreq = 1.0f + Math::Rand(0.0f, 1.0f) * 2.0f;
+            f.swayAmp  = 0.005f + Math::Rand(0.0f, 1.0f) * 0.015f;
+            f.phase    = Math::Rand(0.0f, 1.0f) * 6.28318f;
+            f.alpha    = 0.25f + Math::Rand(0.0f, 1.0f) * 0.55f;
+            g_snowFlakes.InsertLast(f);
+        }
+    }
+
+    int64 nowMs = int64(Time::Now);
+    float dt = g_snowLastMs == 0 ? 0.016f : float(nowMs - g_snowLastMs) / 1000.0f;
+    if (dt < 0.0f) dt = 0.0f;
+    if (dt > 0.1f) dt = 0.1f;   // a paused frame must not teleport the flakes
+    g_snowLastMs = nowMs;
+
+    UI::DrawList@ dl = UI::GetWindowDrawList();
+    vec2 wp = UI::GetWindowPos();
+    vec2 ws = UI::GetWindowSize();
+    dl.PushClipRect(vec4(wp.x, wp.y, ws.x, ws.y), true);
+
+    float tsec = float(nowMs) / 1000.0f;
+    for (uint i = 0; i < g_snowFlakes.Length; i++) {
+        SnowFlake@ f = g_snowFlakes[i];
+        f.y += f.speed * dt;
+        if (f.y > 1.05f) {
+            f.y = -0.05f;
+            f.x = Math::Rand(0.0f, 1.0f);
+        }
+        float cx = f.x + Math::Sin(tsec * f.swayFreq + f.phase) * f.swayAmp;
+        vec2 center = vec2(wp.x + cx * ws.x, wp.y + f.y * ws.y);
+        float a = f.alpha * globalAlpha;
+        // Three layers fake the soft edge of a blurred circle.
+        dl.AddCircleFilled(center, f.radius * 1.6f, vec4(0.86f, 0.88f, 0.90f, a * 0.20f), 16);
+        dl.AddCircleFilled(center, f.radius * 1.1f, vec4(0.92f, 0.93f, 0.95f, a * 0.45f), 16);
+        dl.AddCircleFilled(center, f.radius * 0.6f, vec4(0.96f, 0.97f, 0.98f, a * 0.80f), 12);
+    }
+
+    dl.PopClipRect();
+}
+
 void RenderDashboard() {
     ApplyUiScale();
     RefreshPalette();
+
+    // Image first, dim on top of it: exactly the order a blurred backdrop with
+    // a dark veil would have.
+    if (g_showCalendar) DrawBackgroundImage();
+
+    // One flat dim layer behind the window - the closest a plugin can get to a
+    // blurred backdrop, because it never receives the rendered scene image.
+    // Drawn on the background list, so it sits behind every window on screen
+    // while the dashboard is open, not only behind this one.
+    if (g_showCalendar && S_DimBackground && S_DimStrength > 0.001f) {
+        float dimA = Math::Clamp(S_DimStrength, 0.0f, 0.8f);
+        UI::GetBackgroundDrawList().AddRectFilled(
+            vec4(0.0f, 0.0f, float(Display::GetWidth()), float(Display::GetHeight())),
+            vec4(0.0f, 0.0f, 0.0f, dimA));
+    }
+
     if (!g_selectedInit) {
         int t = CurrentEventDayUtc();
         if (t >= 1 && t <= DAY_COUNT) g_selectedDay = t;
@@ -1345,6 +1515,14 @@ void RenderDashboard() {
     float minW = WorkspaceMinWidth() + WorkspacePadWidth() + WindowPadWidth() +
                  140.0f * UiK();
     float minH = (S_ShowDayDetails ? 460.0f : 400.0f) * UiK();
+
+    // Hard floor: the window can never be shrunk below its designed size, so
+    // the calendar, the day bar and the footer always fit without clipping.
+    // The display clamp below still wins on screens smaller than the design.
+    float designedW = (S_ShowDayDetails ? 920.0f : 800.0f) * UiK();
+    float designedH = 620.0f * UiK();
+    if (minW < designedW) minW = designedW;
+    if (minH < designedH) minH = designedH;
 
     // Never let the window exceed the display: the size constraints also clamp
     // a window that was already saved at a larger size in a previous session.
@@ -1373,18 +1551,35 @@ void RenderDashboard() {
         g_windowSizeApplied = true;
     }
     int winFlags = UI::WindowFlags::NoScrollbar |
-                   UI::WindowFlags::NoScrollWithMouse;
+                   UI::WindowFlags::NoScrollWithMouse |
+                   UI::WindowFlags::NoCollapse;
     // Window background is painted DURING Begin(), so the palette must be
     // pushed before it - otherwise Galaxy glass opacity has no effect.
     PushDashboardStyle();
-    if (!UI::Begin("GoalAdvent 2026", g_showCalendar, winFlags)) {
-        UI::End();
-        PopDashboardStyle();
-        return;
+    // Flat title bar like Map Search and Moon Phase Calendar: no outline, no
+    // collapse arrow, and the title band painted in the window colour so it
+    // does not read as a separate darker strip.
+    UI::PushStyleVar(UI::StyleVar::WindowBorderSize, 0.0f);
+    UI::PushStyleColor(UI::Col::TitleBg, g_palette.windowBg);
+    UI::PushStyleColor(UI::Col::TitleBgActive, g_palette.windowBg);
+    UI::PushStyleColor(UI::Col::TitleBgCollapsed, g_palette.windowBg);
+    // PushDashboardStyle() leaves Border at tileEdge, and the title bar painted
+    // by Begin() uses it for its bottom edge - the bright line under the title.
+    // Keep it transparent for the whole window, like Map Search's window
+    // chrome: every control that needs an edge (tiles, action buttons, the
+    // SYNC pill) pushes its own border colour. The pop has to come after End()
+    // - Openplanet rejects a style pop while the window item is on top.
+    UI::PushStyleColor(UI::Col::Border, vec4(0.0f, 0.0f, 0.0f, 0.0f));
+    bool open = UI::Begin("GoalAdvent", g_showCalendar, winFlags);
+    // One push/pop pair for the whole window, no early return: Openplanet has
+    // to see the matching pop after End(), and the static QA counts the text.
+    if (open) {
+        RenderSnowOverlay(S_SnowOverlay ? S_SnowCount : 0, S_SnowOpacity);
+        RenderWorkspace();
     }
-
-    RenderWorkspace();
     UI::End();
+    UI::PopStyleColor(4);
+    UI::PopStyleVar();
     PopDashboardStyle();
 }
 
@@ -1457,6 +1652,15 @@ void RenderGoalHuntHud() {
     int flags = UI::WindowFlags::NoTitleBar | UI::WindowFlags::AlwaysAutoResize;
     UI::PushStyleColor(UI::Col::WindowBg, g_palette.windowBg);
     if (UI::Begin("##goaladventGoalHuntHud", flags)) {
+        // Soft drop shadow behind the panel: ImGui has no window shadow and a
+        // plugin cannot blur the scene, so a dark halo is the closest match.
+        // Drawn on the background list, which renders behind every window.
+        vec2 hudPos = UI::GetWindowPos();
+        vec2 hudSize = UI::GetWindowSize();
+        UI::GetBackgroundDrawList().AddRectFilled(
+            vec4(hudPos.x - 5.0f * UiK(), hudPos.y - 5.0f * UiK(),
+                 hudSize.x + 10.0f * UiK(), hudSize.y + 10.0f * UiK()),
+            vec4(0.0f, 0.0f, 0.0f, 0.35f), 8.0f * UiK());
         UI::PushFontSize(FS_BODY);
         bool prem = IsPremiereDay(day);
         TextTone(TextMain(), Icons::FlagCheckered + " #" + tostring(day) + " GOAL HUNT");
@@ -1465,9 +1669,16 @@ void RenderGoalHuntHud() {
 
         int dayCp = ClampCp(g_sessionCp);
         int reached = LastMilestone(dayCp);
+        // One deliberate fill colour. The stock PlotHistogram is the same green
+        // as the emerald tier text right below it, so the panel read as two
+        // emeralds stacked. The bar follows the reached milestone (or the
+        // neutral ice blue), leaving emerald to the Best line only.
+        UI::PushStyleColor(UI::Col::PlotHistogram,
+                           reached > 0 ? MilestoneColour(reached) : IceBlue());
         UI::ProgressBar(MilestoneProgress(dayCp), vec2(220.0f * UiK(), 20.0f * UiK()),
                         tostring(dayCp) + " CP" +
                         (reached > 0 ? " | " + MilestoneLabel(reached) : ""));
+        UI::PopStyleColor();
 
         string mapCp = MapCpStatus();
         if (mapCp.Length > 0) UI::Text(mapCp);

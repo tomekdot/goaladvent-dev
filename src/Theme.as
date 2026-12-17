@@ -2,13 +2,14 @@
 // transparency and corner radius used by the dashboard; UI.as reads only from
 // g_palette, so switching themes never touches the layout code.
 //
-// Classic    - the stock Openplanet look. Every structural colour is read from
-//              the live ImGui style, so the dashboard matches the rest of the
-//              interface exactly (same pattern as event-calendar-dev, whose
-//              Classic theme pushes nothing at all).
-// GoalAdvent - matte carbon, driven by the Button colour settings.
-// Galaxy     - transparent window (Glass Opacity) with frosted controls
-//              (Button opacity), so both sliders visibly change the result.
+// Classic   - the stock Openplanet look. Every structural colour is read from
+//             the live ImGui style, so the dashboard matches the rest of the
+//             interface exactly (same pattern as event-calendar-dev, whose
+//             Classic theme pushes nothing at all).
+// Obsidian  - matte carbon, driven by the Button colour settings. Same palette
+//             as Map Search and the Moon Phase Calendar Obsidian theme.
+// Galaxy    - transparent window (Glass Opacity) with frosted controls
+//             (Button opacity), so both sliders visibly change the result.
 
 class ThemePalette {
     vec4 windowBg;
@@ -92,10 +93,12 @@ class ThemePalette {
         tileSelectedBg = S_ButtonActiveColour;
         iceBlue = vec4(0.92, 0.93, 0.96, 1.00);
 
-        tabBg = vec4(0.000, 0.000, 0.000, 0.55);
-        tabActiveBg = vec4(0.95, 0.95, 0.97, 1.00);
-        tabActiveText = vec4(0.06, 0.06, 0.08, 1.00);
-        tabHoverBg = vec4(0.170, 0.170, 0.210, 1.00);
+        // Flat tab row like event-calendar-dev: no dark band under the title,
+        // the active tab is a soft lift of the same surface, not a white chip.
+        tabBg = vec4(1.000, 1.000, 1.000, 0.04);
+        tabActiveBg = vec4(1.000, 1.000, 1.000, 0.16);
+        tabActiveText = vec4(1.000, 1.000, 1.000, 1.00);
+        tabHoverBg = vec4(1.000, 1.000, 1.000, 0.10);
         tileEdge = border;
         tileHover = S_ButtonHoverColour;
         tileActive = S_ButtonActiveColour;
@@ -114,7 +117,9 @@ class ThemePalette {
     void SetTransparentGlass() {
         float a = GlassAlpha();
         float b = ButtonAlpha();
-        windowBg       = vec4(0.030, 0.030, 0.040, a);
+        // Same neutral base as event-calendar-dev's Galaxy glass: the window
+        // tint is the only dark layer, children stay alpha = 0.
+        windowBg       = vec4(0.055, 0.055, 0.067, a);
         containerBg    = vec4(0.000, 0.000, 0.000, 0.00);  // columns: no extra layer
         childBg        = vec4(0.000, 0.000, 0.000, 0.00);
         innerBg        = vec4(1.000, 1.000, 1.000, 0.06);  // stat cards
@@ -143,10 +148,13 @@ class ThemePalette {
         tileSelectedBg = vec4(1.000, 1.000, 1.000, b + 0.10f);
         iceBlue = vec4(1.000, 1.000, 1.000, 0.96);
 
-        tabBg = vec4(1.000, 1.000, 1.000, b);
-        tabActiveBg = vec4(1.000, 1.000, 1.000, b + 0.10f);
+        // Flat tab row in Galaxy too: the frosted fills at Button Alpha made a
+        // grey band under the title. Only the active tab lifts, the rest sit
+        // almost on the glass.
+        tabBg = vec4(1.000, 1.000, 1.000, 0.03);
+        tabActiveBg = vec4(1.000, 1.000, 1.000, 0.12);
         tabActiveText = vec4(1.000, 1.000, 1.000, 0.98);
-        tabHoverBg = vec4(1.000, 1.000, 1.000, b + 0.04f);
+        tabHoverBg = vec4(1.000, 1.000, 1.000, 0.08);
         tileEdge = vec4(1.000, 1.000, 1.000, 0.16);
         tileHover = vec4(1.000, 1.000, 1.000, b + 0.06f);
         tileActive = vec4(1.000, 1.000, 1.000, b + 0.10f);
