@@ -110,7 +110,7 @@ const LEGACY_SEASON = "2026";
 // existence (table names cannot be bound parameters). Extend the upper bound
 // when a new season is actually planned.
 const MIN_SEASON_YEAR = 2026;
-const MAX_SEASON_YEAR = 2030;
+const MAX_SEASON_YEAR = 2035;
 function resolveSeason(value) {
   const s = String(value == null ? "" : value).trim();
   if (!/^20\d{2}$/.test(s)) return LEGACY_SEASON;

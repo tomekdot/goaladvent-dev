@@ -133,7 +133,8 @@ All options live in Openplanet's plugin settings (there is no separate in-plugin
 | `Worker URL` | baked in | Cloudflare Worker base URL (advanced) |
 | `Event server keyword` | pursuit | Restrict detection to the event server |
 | `Allowed titlepacks` | Pursuit, PursuitStadium | Title ids where detection may run (spaces after commas are ignored) |
-| `Event year` | 2027 in this dev build | Season year rendered by the calendar: December weekdays/rest days, moon phases and finale code. Empty = automatic current season. Display only; the server clock still decides unlocks and scoring |
+| `Automatic season year` | on | Follow the real UTC date (Dec 2026 = season 2026). Turn off to pick a fixed year |
+| `Event year` | 2027 | Slider 2026-2035, used only when Automatic is off. Picks the December season for calendar, leaderboard and feed |
 | `Map UID to day` | empty | `UID=day` pairs for maps without `#N` (advanced) |
 | `Force current map as day` | 0 | 1–25 override for testing (advanced) |
 | `Debug overlay` | off | Admin diagnostics window (advanced) |
@@ -242,6 +243,11 @@ The result is written to `tests/qa-result.json`. With the debug overlay on, the 
 ## 📜 Changelog
 
 Every release is a dev build. Tags match `info.toml` exactly and the package `goaladvent-dev.op` is rebuilt by CI on each `v*` tag.
+
+### 1.3.1 - 2026-12-30
+
+- The Event year control is now an **Automatic season year** toggle (on by default) plus an **Event year slider (2026-2035)**. With Auto on the plugin follows the real date, so players updating after the event land on the just-finished 2026 season and still see all their unlocked days; turn Auto off to preview 2027 and later.
+- The 2026 leaderboard, bounties and Live Feed were reconciled with players' offline `GoalmasAdvent.json` saves (Mode 0): missing days, bounty records and feed events were merged into the archive without touching the 2027 tables.
 
 ### 1.3.0 - 2026-12-30
 

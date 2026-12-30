@@ -112,19 +112,14 @@ string OffDaysSummary() {
     return result;
 }
 
-// Parsed Event year setting: 0 means automatic. A type-in string is used on
-// purpose: the QA gate requires min/max on every int setting, and a year slider
-// from 0 would fight the "0 = auto" sentinel.
+// Event year slider value, validated against the supported server range.
 int ConfiguredEventYear() {
-    string raw = S_EventYear.Trim();
-    if (raw.Length == 0) return 0;
-    int y = Text::ParseInt(raw);
-    if (y < 2020 || y > 2100) return 0;
-    return y;
+    if (S_EventYear < MIN_EVENT_YEAR || S_EventYear > MAX_EVENT_YEAR) return 0;
+    return S_EventYear;
 }
 
 string ScheduleSignature() {
-    return S_EventYear;
+    return S_EventYearAuto ? "auto" : tostring(S_EventYear);
 }
 
 // Rebuild g_offDays for the active event year. Rest days are the Tuesdays that
@@ -247,12 +242,14 @@ bool IsPremiereDay(int day) {
 const double SYNODIC_DAYS = 29.530588853;
 const int64 NEW_MOON_REF = 947182440;     // 2000-01-06 18:14 UTC
 
-// Event year: the explicit Event year setting wins (season prep / QA for a
-// future December), otherwise the current season. January still belongs to the
-// December that just ended, so it looks one year back.
+// Event year: Auto follows the UTC clock (January still belongs to the
+// December that just ended, so it looks one year back). With Auto off the
+// slider year wins, which is how a future season is previewed.
 int EventYear() {
-    int forced = ConfiguredEventYear();
-    if (forced > 0) return forced;
+    if (!S_EventYearAuto) {
+        int picked = ConfiguredEventYear();
+        if (picked > 0) return picked;
+    }
     Time::Info now = Time::ParseUTC(Time::Stamp);
     return now.Month < 2 ? now.Year - 1 : now.Year;
 }

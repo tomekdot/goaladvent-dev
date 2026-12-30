@@ -128,7 +128,7 @@ int S_MapDayOverride = 0;
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "1.3.0";
+const string PLUGIN_VERSION = "1.3.1";
 
 // ---------------------------------------------------------------------------
 // Tuning
@@ -310,11 +310,17 @@ string S_EventServerKeyword = "pursuit";
 string S_AllowedTitlepacks = "Pursuit, PursuitStadium";
 
 // One season control. The event window itself is always 1-25 December; this
-// only decides WHICH December the calendar renders (weekday rest days, moon
-// phases and the finale code). The shipped dev build points at the next season
-// so it is ready to test; clear the field for the automatic current season.
-[Setting category="Event" name="Event year" description="Season year shown by the calendar, e.g. 2027. Empty = automatic (the December season of the current date; January looks one year back). This changes the calendar display only; the server clock still decides unlocks and scoring."]
-string S_EventYear = "2027";
+// picks WHICH December (weekday rest days, moon phases, the finale code and the
+// server data partition). Auto follows the real UTC date, so a player updating
+// after the event still lands on the just-finished season (2026 in Dec 2026);
+// turn Auto off and drag the slider to preview a future season.
+const int MIN_EVENT_YEAR = 2026;
+const int MAX_EVENT_YEAR = 2035;
+[Setting category="Event" name="Automatic season year" description="Follow the real UTC date for the December season (January looks one year back). Turn off to pick a fixed year with the Event year slider."]
+bool S_EventYearAuto = true;
+
+[Setting category="Event" name="Event year" description="December season year for the calendar, leaderboard and feed (2026-2035). Used only when Automatic season year is off." min=2026 max=2035 if="!S_EventYearAuto"]
+int S_EventYear = 2027;
 
 // ---------------------------------------------------------------------------
 // Storage

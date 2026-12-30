@@ -318,10 +318,11 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
   and is what the QA regex reads. The worker keeps the same literal
   `TUESDAY_OFF_DAYS` and resolves the live list per request with
   `resolveOffDays()` (year Tuesdays, optional `OFF_DAYS` env override).
-  `S_EventYear` (Event category, a string so empty can mean automatic) is the
-  single season switch: empty = clock-derived year, a 4-digit year previews that
-  December. The 1.3.0 release ships with `"2027"` as its default for next-season
-  testing; clear it to return to automatic. `DayTitle()`/`DayHint()` must be used
+  `S_EventYearAuto` (bool, default true) + `S_EventYear` (int slider
+  2026-2035, default 2027, `if="!S_EventYearAuto"`) are the season switch. Auto
+  follows the UTC clock, so a player updating after the event lands on the
+  just-finished season (Dec 2026 -> 2026); turn Auto off and drag the slider to
+  preview a future December. `DayTitle()`/`DayHint()` must be used
   instead of indexing `g_titles`/`g_hints` directly, because the authored rest
   slots (1,8,15,22) become normal hunt days when the Tuesday schedule shifts.
   The Pursuit bonus window is 19:00-02:00 UTC (`PURSUIT_BONUS_*_HOUR_UTC`), shown
@@ -392,9 +393,8 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
   points. Run tiers use the SAME list: `SilverTierCp()` is `g_cpMilestones[3]`
   and `GoldTierCp()` is `g_cpMilestones[4]`, so there are no separate
   `SILVER_CP` / `GOLD_CP` constants that can drift from the milestones.
-- Seasons are the Event year (`SeasonId()` = `tostring(EventYear())`), and one
-  setting (`S_EventYear`, a string; the 1.3.0 default is `"2027"`) switches
-  the whole season. The worker keeps 2026 in the original un-suffixed tables
+- Seasons are the Event year (`SeasonId()` = `tostring(EventYear())`), switched
+  by `S_EventYearAuto` + the `S_EventYear` slider. The worker keeps 2026 in the original un-suffixed tables
   (`LEGACY_SEASON = "2026"`) and stores every later season in `*_s<year>`
   tables resolved by `seasonTables()` after `resolveSeason()` validates the
   year in 2026..2030 (missing/invalid/out-of-range season = 2026, so old clients and the

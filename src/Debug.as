@@ -79,7 +79,7 @@ string DebugStateLine() {
            " localDate=" + localDate +
            " eventSeason=" + tostring(eventSeason) +
            " eventYear=" + tostring(EventYear()) +
-           " yearSetting=" + S_EventYear +
+           " year=" + (S_EventYearAuto ? string("auto") : tostring(S_EventYear)) +
            " restDays=" + OffDaysSummary() +
            " log=" + tostring(g_debugLog.Length) +
            " qa=" + QaResultText() +
