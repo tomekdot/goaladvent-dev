@@ -75,11 +75,11 @@ Tiers appear in the tile outline, day details, tooltip and HUD. **Points never c
 
 ### 📈 Milestones (cosmetic)
 
-1 / 5 / 10 / 15 / 30 / 50 / 100 / 200 / 300 / 500 CP, each paired with a mineral name (Quartz, Garnet, Topaz, Ruby, Sapphire, Emerald, Diamond, Onyx, Amethyst, Meteorite). The HUD shows the day total, the last milestone reached and the next one with "to go". Day details and tile tooltips show the same ladder. No extra points. Locked tiles show a three-letter day-colour token instead of a gift glyph; each of the 25 days has its own colour name.
+1 / 5 / 10 / 15 / 30 / 50 / 75 / 100 / 150 / 200 CP, each paired with a mineral name (Quartz, Garnet, Topaz, Ruby, Sapphire, Emerald, Diamond, Onyx, Amethyst, Meteorite). The late-game steps are deliberately close together so a normal run keeps reaching the next milestone; the server still accepts up to 500 CP. The HUD shows the day total, the last milestone reached and the next one with "to go". Day details and tile tooltips show the same ladder. No extra points. Locked tiles show a three-letter day-colour token instead of a gift glyph; each of the 25 days has its own colour name.
 
 ### 🎖️ Badges
 
-`GOALMAS-2026`, `GOALMAS-PLAYER`, `GOALMAS-PARTICIPANT`, `BOUNTY-HUNTER`, `ELF-VETERAN`, `GOALMAS-24`, `FINALIST`, plus `PURSUIT` and `MP-GALAXY`.
+The season badge is year-specific (`GOALMAS-2026` for the archived first season, `GOALMAS-2027` for the next one), plus `GOALMAS-PLAYER`, `GOALMAS-PARTICIPANT`, `BOUNTY-HUNTER`, `ELF-VETERAN`, `GOALMAS-24`, `FINALIST`, and the community badges `PURSUIT` and `MP-GALAXY`.
 
 Thresholds: 10 and 24 completed days; `FINALIST` requires all 25.
 
@@ -125,14 +125,15 @@ All options live in Openplanet's plugin settings (there is no separate in-plugin
 | `Text colour` | near white | Dashboard text in every theme |
 | `Show snowflake colour token` | on | Show the three-letter day colour in the tile tooltip |
 | `Show day details` | off | Side panel with details instead of the full-width grid |
-| `In-race HUD` | off | Compact Goal Hunt panel while driving |
+| `In-race HUD` | off | Compact Goal Hunt panel, shown only inside an active race session (hidden in menus and the editor) |
 | `Show in-game tips` | on | Short hint in the calendar tab |
 | `Show notifications` | on | Banners for completed days and bounties |
 | `Auto sync` | on | Refresh results every 20 seconds |
 | `Sync mode` | 0 (effective 2) | 0 auto/offline, 1 shared folder, 2 HTTP worker (advanced) |
 | `Worker URL` | baked in | Cloudflare Worker base URL (advanced) |
 | `Event server keyword` | pursuit | Restrict detection to the event server |
-| `Allowed titlepacks` | Pursuit,PursuitStadium | Title ids where detection may run |
+| `Allowed titlepacks` | Pursuit, PursuitStadium | Title ids where detection may run (spaces after commas are ignored) |
+| `Event year` | 2027 in this dev build | Season year rendered by the calendar: December weekdays/rest days, moon phases and finale code. Empty = automatic current season. Display only; the server clock still decides unlocks and scoring |
 | `Map UID to day` | empty | `UID=day` pairs for maps without `#N` (advanced) |
 | `Force current map as day` | 0 | 1–25 override for testing (advanced) |
 | `Debug overlay` | off | Admin diagnostics window (advanced) |
@@ -241,6 +242,17 @@ The result is written to `tests/qa-result.json`. With the debug overlay on, the 
 ## 📜 Changelog
 
 Every release is a dev build. Tags match `info.toml` exactly and the package `goaladvent-dev.op` is rebuilt by CI on each `v*` tag.
+
+### 1.3.0 - 2026-12-30
+
+- The calendar is ready for the next season: the new `Event year` setting (Event category) switches the whole calendar to another December. This dev build ships with `2027`; clear the field for the automatic current season.
+- Rest days are no longer a fixed 2026 list: they are the Tuesdays inside 1-25 December of the selected year (2026: 1, 8, 15, 22; 2027: 7, 14, 21). Day titles and hints adapt when the schedule shifts, so a former rest slot used as a hunt day no longer shows a stale "Rest Day" label.
+- Moon phases and the finale code follow the selected year instead of 2026.
+- The in-race HUD renders only inside an active race session (countdown, driving, finish); it no longer appears in main menus, server/vote screens or the editor.
+- `Allowed titlepacks` accepts the readable `Pursuit, PursuitStadium` form; spaces around entries are trimmed.
+- Leaderboard, bounties, day CP and day colours are **season-scoped**: the client sends the Event year as `season`; the worker keeps 2026 in the original tables (finished and archived) and gives 2027+ fresh `*_s<year>` tables. The local save is season-scoped too (`GoalmasAdvent.json` for 2026, `GoalmasAdvent-<year>.json` later), so testing a new season never touches 2026 progress. The leaderboard header shows `SEASON <year>`.
+- The starter badge follows the season (`GOALMAS-2026` for the legacy season, `GOALMAS-2027` for the new one); existing badge rows are preserved.
+- The worker derives the rest-day list per requested season and accepts an optional `OFF_DAYS` env override.
 
 ### 1.2.0-dev - 2026-12-18
 

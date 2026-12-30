@@ -117,6 +117,28 @@ bool IsLocalServer() {
     return false;
 }
 
+// The in-race HUD is a driving overlay, not a menu panel. It must disappear in
+// the main menus, server/vote screens and the editor, where no playground or
+// local race script exists. RaceState covers countdown, driving and the finish
+// screen; the Esc pause menu keeps the playground and is intentionally allowed.
+bool InActiveRace() {
+    auto app = cast<CGameManiaPlanet>(GetApp());
+    if (app is null || app.CurrentPlayground is null) return false;
+    auto playground = app.CurrentPlayground;
+    string login = LocalLogin();
+    for (uint i = 0; i < playground.Players.Length; i++) {
+        auto player = cast<CTrackManiaPlayer>(playground.Players[i]);
+        if (player is null || player.User is null) continue;
+        if (login.Length > 0 && player.User.Login != login) continue;
+        if (player.ScriptAPI is null) return false;
+        int raceState = int(player.ScriptAPI.RaceState);
+        return raceState == RACE_BEFORE_START ||
+               raceState == RACE_RUNNING ||
+               raceState == RACE_FINISHED;
+    }
+    return false;
+}
+
 // Keywords used for the community badges (Pursuit / MP-Galaxy servers).
 void CheckCommunityBadges() {
     string srv = (CurrentServerName() + " " + CurrentServerLogin()).ToLower();
@@ -815,6 +837,7 @@ void Coroutine_SubmitCp() {
     }
     payload["timeMs"] = runMs;
     payload["colourIndex"] = day;
+    payload["season"] = SeasonId();
 
     Net::HttpRequest@ req = Net::HttpPost(ApiUrl() + "/submit", Json::Write(payload), "application/json");
     if (req is null) {

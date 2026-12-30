@@ -41,6 +41,10 @@ void Main() {
         g_status = "QA preview active | progress is not saved or submitted.";
     }
 
+    // Build the active rest-day schedule (year-aware Tuesdays or the custom
+    // list) before the first frame draws the calendar.
+    RefreshSchedule();
+
     // Zero-setup sync: only the OFFICIAL worker URL may publish scores. A
     // localhost or third-party URL is downgraded to offline mode so it can never
     // feed the real leaderboard (anti-cheat).
@@ -119,6 +123,8 @@ void AutoSyncLoop() {
 void Update(float dt) {
     if (g_bannerTimer > 0.0f) g_bannerTimer -= dt / 1000.0f;
     SyncQaPreviewMode();
+    SyncScheduleSettings();
+    SyncSeasonSwitch();
     TrackGoalHunt(dt);
 }
 

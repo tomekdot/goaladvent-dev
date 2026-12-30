@@ -14,10 +14,10 @@ editing code. The broader workspace rules also apply:
   active feature branch `ui-layout-fixes`.
 - Version: `info.toml` is the single source of truth and is bumped with every
   release tag - never hardcode the current version number in this file.
-  Every build here is a dev build: tags and `info.toml` use the `-dev` suffix
-  (`v0.6.0-dev`, not `v0.6.0`). The tag must equal `info.toml` exactly; keep the
-  debug-only `PLUGIN_VERSION` in `Config.as` in sync with it. Each release
-  bumps the patch by one (`0.6.0-dev` -> `0.6.1-dev` -> `0.6.2-dev`); only a
+  Development builds use the `-dev` suffix (`v1.3.1-dev`); a stable release
+  requested by the owner drops the suffix (`1.3.0`, tag `v1.3.0`). The tag must
+  equal `info.toml` exactly; keep the debug-only `PLUGIN_VERSION` in
+  `Config.as` in sync with it. Each release bumps the patch by one; only a
   deliberate milestone changes the minor number.
 - Leaderboard points come from `scoreFromBests(bests)`: best 15 of days 1-24
   plus finale. Each day stores `pts` and a one-time bounty flag `b` in `bests`.
@@ -143,8 +143,11 @@ editing code. The broader workspace rules also apply:
 - `S_ShowOnStart` defaults to `true` - the dashboard opens by itself. There is
   deliberately no startup banner; banners are only for in-game Goal Hunt events.
 - The in-race HUD (`RenderGoalHuntHud()`) is opt-in: `S_ShowHud` defaults to
-  `false`, and the function returns before `UI::Begin()` when it is off or on a
-  local server. The dashboard carries the same numbers. While driving it stays
+  `false`, and the function returns before `UI::Begin()` when it is off, when
+  `InActiveRace()` is false (no playground/local race script - menus, server
+  screens, editor), or on a local server. `InActiveRace()` accepts
+  BeforeStart/Running/Finished so the Esc pause menu keeps the HUD but main menus
+  do not. The dashboard carries the same numbers. While driving it stays
   to one title row (`#N GOAL HUNT` + `x1`/`x2`), one 20 px progress bar with
   `dayCp CP | milestone` inside, the map CP status, the bounty line and the
   best/tier. Goal, run CP, day total, the milestone ladder, warmup and bucket
@@ -308,11 +311,21 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
 
 ### Event logic (single source of truth)
 
-- `g_offDays = { 1, 8, 15, 22 }` in `Calendar.as` **must** match
-  `TUESDAY_OFF_DAYS` in `backend/worker.js`. Rest-day titles and hints are indexed
-  by those exact day numbers - never shift them by hand. The Pursuit bonus
-  window is 19:00-02:00 UTC (`PURSUIT_BONUS_*_HOUR_UTC`), shown by
-  `PursuitBonusOpen()`; it is a schedule label only and never changes scoring.
+- Rest days are the Tuesdays inside 1-25 December of the active event year.
+  `RefreshSchedule()` in `Calendar.as` computes them from `EventYear()` (2026 ->
+  1,8,15,22; 2027 -> 7,14,21; 2028 -> 5,12,19) and rebuilds `g_offDays`; the
+  literal `g_offDays = { 1, 8, 15, 22 }` stays only as the initializer/fallback
+  and is what the QA regex reads. The worker keeps the same literal
+  `TUESDAY_OFF_DAYS` and resolves the live list per request with
+  `resolveOffDays()` (year Tuesdays, optional `OFF_DAYS` env override).
+  `S_EventYear` (Event category, a string so empty can mean automatic) is the
+  single season switch: empty = clock-derived year, a 4-digit year previews that
+  December. The 1.3.0 release ships with `"2027"` as its default for next-season
+  testing; clear it to return to automatic. `DayTitle()`/`DayHint()` must be used
+  instead of indexing `g_titles`/`g_hints` directly, because the authored rest
+  slots (1,8,15,22) become normal hunt days when the Tuesday schedule shifts.
+  The Pursuit bonus window is 19:00-02:00 UTC (`PURSUIT_BONUS_*_HOUR_UTC`), shown
+  by `PursuitBonusOpen()`; it is a schedule label only and never changes scoring.
 - Runs played on a `localhost` / loopback server never count: `IsLocalServer()`
   in `GoalHunt.as` makes `TrackGoalHunt()` skip checkpoint crediting there,
   because such a server can be restarted without limit. Only a real server can
@@ -366,10 +379,12 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
   The plugin keeps `g_sessionCp` across map/round changes and resets it only
   when `bucketDate` changes. The scoring formula is unchanged - cumulative CP
   is simply the input where a single-run CP used to be.
-- Cosmetic milestone ladder in `Config.as`: `MILESTONE_5_CP`, `MILESTONE_10_CP`,
-  `MILESTONE_15_CP`, `MILESTONE_30_CP`, `MILESTONE_50_CP`, `MILESTONE_100_CP`,
-  `MILESTONE_200_CP`, `MILESTONE_300_CP`, `MILESTONE_500_CP`
-  (5 / 10 / 15 / 30 / 50 / 100 / 200 / 300 / 500), collected in `g_cpMilestones`. `Calendar.as`
+- Cosmetic milestone ladder in `Config.as`: `MILESTONE_1_CP`, `MILESTONE_5_CP`,
+  `MILESTONE_10_CP`, `MILESTONE_15_CP`, `MILESTONE_30_CP`, `MILESTONE_50_CP`,
+  `MILESTONE_75_CP`, `MILESTONE_100_CP`, `MILESTONE_150_CP`, `MILESTONE_200_CP`
+  (1 / 5 / 10 / 15 / 30 / 50 / 75 / 100 / 150 / 200), collected in `g_cpMilestones`.
+  The tail was tightened from 100/200/300/500 to friendlier 75/100/150/200 in
+  1.3.0; `MAX_CP = 500` stays the server submit ceiling. `Calendar.as`
   derives `LastMilestone`, `NextMilestone`, `MilestoneProgress`, `MilestoneText`
   and `MilestoneSummary` from that one list. The HUD shows current CP, last
   reached milestone, next milestone with "to go" and a slim progress bar; day
@@ -377,7 +392,31 @@ Openplanet compiles `.as` recursively from `src/`; there is no manifest listing.
   points. Run tiers use the SAME list: `SilverTierCp()` is `g_cpMilestones[3]`
   and `GoldTierCp()` is `g_cpMilestones[4]`, so there are no separate
   `SILVER_CP` / `GOLD_CP` constants that can drift from the milestones.
-- Local JSON (`GoalmasAdvent.json`) is authoritative; the worker is a mirror.
+- Seasons are the Event year (`SeasonId()` = `tostring(EventYear())`), and one
+  setting (`S_EventYear`, a string; the 1.3.0 default is `"2027"`) switches
+  the whole season. The worker keeps 2026 in the original un-suffixed tables
+  (`LEGACY_SEASON = "2026"`) and stores every later season in `*_s<year>`
+  tables resolved by `seasonTables()` after `resolveSeason()` validates the
+  year in 2026..2030 (missing/invalid/out-of-range season = 2026, so old clients and the
+  live 2026 board never break). `ensureSeasonSchema()` creates the six season
+  tables (`players`, `bounties`, `bounty_bonus`, `day_cp`, `day_colours`,
+  `events`); the live feed is per-season too (`pushEvent(env, t.events, ...)`),
+  so a new season starts with an empty feed while the legacy `events` table
+  keeps 2026 history. Only `map_days` and the submit cooldown stay global,
+  while the reset epoch meta key is `reset_epoch` for 2026 and
+  `reset_epoch:<year>` later. Discord messages pass through `discordSafe()`
+  (mention neutralization + length cap).
+  Clients send `season` on `/state` and `/submit`; the starter badge is
+  `GOALMAS-<season>` (2026 keeps the literal `GOALMAS-2026`). Local saves are
+  season-scoped via `SaveFilePath()`: `GoalmasAdvent.json` for 2026,
+  `GoalmasAdvent-<year>.json` otherwise (backup/preserved siblings follow).
+  `SyncSeasonSwitch()` in `Update()` reloads the save and clears board/feed
+  caches when the year changes; `g_loadedSeason` is set at the top of
+  `LoadProgress()` including early returns. The server bucket clock is still
+  the only unlock authority - the season year only picks calendar metadata and
+  the data partition, never fakes `serverDay`.
+- Local JSON (`GoalmasAdvent.json`, or `GoalmasAdvent-<year>.json` for later
+  seasons) is authoritative; the worker is a mirror.
   `ApplyState()` writes the save once per poll when `/state` raised the day
   total, a best CP, a bounty record or a badge, so gains mirrored from the
   server survive a restart; an unchanged poll does not touch the disk.
@@ -529,16 +568,17 @@ Grep it before using a new API. Absent in this build: `I2S`, `UI::TextColored`,
 ## 4. Verification workflow
 
 1. Edit only what the task needs; keep changes consistent with surrounding code.
-2. Run the static checker:
+2. Run the repo's own dependency-free QA gate (the old
+   `%TEMP%\opencode\goaladvent_check.js` / `ui_balance.js` scripts are gone):
    ```
-   node C:\Users\tomekdot\AppData\Local\Temp\opencode\goaladvent_check.js
+   node tests/qa_checks.js
    ```
-   It verifies braces, UI API names/enums against `OpenplanetCore.json`,
-   reserved keywords, duplicate function signatures, icons, worker syntax and
-   stale names. Expect `ALL CHECKS OK`.
-3. For layout work also run `ui_balance.js`, `ui_style_stack.js` and
-   `calendar_check.js` from the same temp folder (brace balance, style-stack
-   balance, rest-day alignment).
+   It runs 260+ checks: braces, UI API names/enums, reserved keywords,
+   duplicate signatures, icons, worker syntax, save-schema compatibility and
+   functional worker guards against an in-memory SQLite stub (including season
+   isolation). It writes `tests/qa-result.json`; expect `RESULT: PASSED`.
+   Add `--live` only when the deployed worker is reachable and intended to be
+   probed.
 4. After the user reloads the plugin, grep `C:\Users\tomekdot\Openplanet4\Openplanet.log`:
    ```
    Get-Content ...\Openplanet.log -Tail 400 | Select-String 'goaladvent|ERR :|Script compilation failed'

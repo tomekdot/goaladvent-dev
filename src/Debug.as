@@ -78,6 +78,9 @@ string DebugStateLine() {
     return "version=" + PLUGIN_VERSION + " theme=" + themeName +
            " localDate=" + localDate +
            " eventSeason=" + tostring(eventSeason) +
+           " eventYear=" + tostring(EventYear()) +
+           " yearSetting=" + S_EventYear +
+           " restDays=" + OffDaysSummary() +
            " log=" + tostring(g_debugLog.Length) +
            " qa=" + QaResultText() +
            " qaPreview=" + tostring(S_QaPreview) +

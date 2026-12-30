@@ -46,8 +46,14 @@ array<string> g_fragments = {
     "N", "P", "L", "A", "N", "E", "T", "2", "0", "2", "6", "!"
 };
 
-// Rest days: Tuesdays without a Goal Hunt. Must match worker.js (TUESDAY_OFF_DAYS).
+// Rest days without a Goal Hunt (Pursuit nights). This literal is the built-in
+// fallback and the 2026 schedule; the live list is rebuilt by RefreshSchedule()
+// as the December Tuesdays of the selected Event year. The worker keeps the
+// same default in TUESDAY_OFF_DAYS and accepts an OFF_DAYS override.
 array<int> g_offDays = { 1, 8, 15, 22 };
+// Signature of the settings the schedule depends on; Update() rebuilds only
+// when it changes, so editing a setting in the Openplanet panel applies live.
+string g_scheduleSig = "";
 
 // ---------------------------------------------------------------------------
 // Dates
@@ -57,6 +63,149 @@ bool IsOffDay(int day) {
         if (g_offDays[i] == day) return true;
     }
     return false;
+}
+
+// 1-based position of a rest day inside the current schedule (Rest Day I, ...).
+int RestDayOrdinal(int day) {
+    int n = 0;
+    for (uint i = 0; i < g_offDays.Length; i++) {
+        if (g_offDays[i] <= day) n++;
+    }
+    return n;
+}
+
+string RestDayRoman(int n) {
+    array<string> roman = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" };
+    if (n >= 1 && n <= int(roman.Length)) return roman[n - 1];
+    return tostring(n);
+}
+
+// Single source for a day's display title. The authored g_titles list carries
+// "Rest Day N" at the 2026 Tuesday slots; when the schedule moves to another
+// year, those slots become normal hunt days and get a neutral title instead of
+// a stale rest label.
+string DayTitle(int day) {
+    if (day < 1 || day > DAY_COUNT) return "";
+    if (IsOffDay(day)) return "Rest Day " + RestDayRoman(RestDayOrdinal(day));
+    string authored = g_titles[day - 1];
+    if (authored.IndexOf("Rest Day") == 0) return "Goal Hunt Day " + tostring(day);
+    return authored;
+}
+
+// Same schedule-aware fallback for the hint line.
+string DayHint(int day) {
+    if (day < 1 || day > DAY_COUNT) return "";
+    if (IsOffDay(day)) return "Pursuit night | no Goal Hunt today.";
+    string authored = g_hints[day - 1];
+    if (authored == "Pursuit night | no Goal Hunt today.") {
+        return "Goal Hunt map | reach " + tostring(GOAL_CP) + " CP to complete this day.";
+    }
+    return authored;
+}
+
+string OffDaysSummary() {
+    string result = "";
+    for (uint i = 0; i < g_offDays.Length; i++) {
+        if (i > 0) result += ",";
+        result += tostring(g_offDays[i]);
+    }
+    return result;
+}
+
+// Parsed Event year setting: 0 means automatic. A type-in string is used on
+// purpose: the QA gate requires min/max on every int setting, and a year slider
+// from 0 would fight the "0 = auto" sentinel.
+int ConfiguredEventYear() {
+    string raw = S_EventYear.Trim();
+    if (raw.Length == 0) return 0;
+    int y = Text::ParseInt(raw);
+    if (y < 2020 || y > 2100) return 0;
+    return y;
+}
+
+string ScheduleSignature() {
+    return S_EventYear;
+}
+
+// Rebuild g_offDays for the active event year. Rest days are the Tuesdays that
+// fall inside 1-25 December, so every future year gets the correct schedule
+// without a code change (2026 -> 1,8,15,22; 2027 -> 7,14,21; 2028 -> 5,12,19).
+// The classic list stays as a defensive fallback if the math ever yields none.
+void RefreshSchedule() {
+    array<int> days;
+    // Weekday of 1 December: DaysFromCivil counts from 1970-01-01, which was
+    // Thursday (weekday 4 with Sunday = 0). Tuesday is weekday 2.
+    int64 dec1 = DaysFromCivil(EventYear(), 12, 1);
+    int weekday = int((dec1 + 4) % 7);
+    int firstTuesday = 1 + ((2 - weekday + 7) % 7);
+    for (int d = firstTuesday; d <= DAY_COUNT; d += 7) days.InsertLast(d);
+    if (days.Length == 0) {
+        days.InsertLast(1);
+        days.InsertLast(8);
+        days.InsertLast(15);
+        days.InsertLast(22);
+    }
+    g_offDays.Resize(days.Length);
+    for (uint i = 0; i < days.Length; i++) g_offDays[i] = days[i];
+    g_scheduleSig = ScheduleSignature();
+}
+
+// Apply a year edit made in the Openplanet settings panel without a reload.
+void SyncScheduleSettings() {
+    if (ScheduleSignature() != g_scheduleSig) RefreshSchedule();
+}
+
+// Header label for the active season.
+string SeasonLabel() {
+    return "DEC " + tostring(EventYear());
+}
+
+// Season id sent to the worker and used to pick the local save file. It is the
+// same year as the calendar, so one Event year setting switches everything.
+string SeasonId() {
+    return tostring(EventYear());
+}
+
+// Starter badge code for the previewed season; the real badge comes from the
+// worker, which uses the same GOALMAS-<year> rule.
+string SeasonBadgeCode() {
+    return "GOALMAS-" + SeasonId();
+}
+
+// The first season keeps the legacy one-file name so existing 2026 progress is
+// untouched. Every later season gets its own save, backup and preserved file.
+string SaveBaseName() {
+    if (SeasonId() == "2026") return "GoalmasAdvent";
+    return "GoalmasAdvent-" + SeasonId();
+}
+
+string SaveFilePath() {
+    return IO::FromStorageFolder(SaveBaseName() + ".json");
+}
+
+string SaveBackupPath() {
+    return IO::FromStorageFolder(SaveBaseName() + ".backup.json");
+}
+
+string SavePreservedPath() {
+    return IO::FromStorageFolder(SaveBaseName() + ".preserved.json");
+}
+
+// Reload all season-bound state when the Event year setting changes. The board
+// caches and live feed are cleared so rows from the old season cannot linger.
+void SyncSeasonSwitch() {
+    string season = SeasonId();
+    if (g_loadedSeason.Length == 0 || season == g_loadedSeason) return;
+    ResetSession();
+    g_boardNames.Resize(0);
+    g_boardAccountIds.Resize(0);
+    g_boardPoints.Resize(0);
+    g_boardBounties.Resize(0);
+    g_liveFeed.Resize(0);
+    g_activeDay = 0;
+    g_selectedDay = 1;
+    LoadProgress();
+    if (S_SyncMode == 2) SyncNow();
 }
 
 // Every event-window decision uses the server UTC clock, matching the worker.
@@ -98,9 +247,12 @@ bool IsPremiereDay(int day) {
 const double SYNODIC_DAYS = 29.530588853;
 const int64 NEW_MOON_REF = 947182440;     // 2000-01-06 18:14 UTC
 
-// Event year: the current one. January still belongs to the December that
-// just ended, so it looks one year back.
+// Event year: the explicit Event year setting wins (season prep / QA for a
+// future December), otherwise the current season. January still belongs to the
+// December that just ended, so it looks one year back.
 int EventYear() {
+    int forced = ConfiguredEventYear();
+    if (forced > 0) return forced;
     Time::Info now = Time::ParseUTC(Time::Stamp);
     return now.Month < 2 ? now.Year - 1 : now.Year;
 }
@@ -364,8 +516,13 @@ int TotalPoints() {
 }
 
 string FinalCode() {
+    // The fragment table spells "MERRY XMAS OPENPLANET" followed by the season
+    // digits and "!". The year is generated from EventYear() so the finale code
+    // is correct for every season without editing the fragment table.
     string code = "";
-    for (uint i = 0; i < g_fragments.Length; i++) code += g_fragments[i];
+    for (uint i = 0; i < 19 && i < g_fragments.Length; i++) code += g_fragments[i];
+    code += tostring(EventYear());
+    code += "!";
     return code;
 }
 
@@ -451,7 +608,7 @@ void ApplyQaPreview() {
         }
         g_points[i] = finale ? FINALE_POINTS : BASE_POINTS;
     }
-    AddBadge("GOALMAS-2026");
+    AddBadge(SeasonBadgeCode());
     AddBadge("GOALMAS-PLAYER");
     AddBadge("BOUNTY-HUNTER");
     AddBadge("ELF-VETERAN");
@@ -480,6 +637,9 @@ void LoadArrayInt(Json::Value@ root, const string &in key, array<int> &inout tar
 }
 
 void LoadProgress() {
+    // Mark the season before any early return, otherwise SyncSeasonSwitch would
+    // see a stale id and reload the file every frame.
+    g_loadedSeason = SeasonId();
     ResetProgress();
     if (IO::FileExists(QA_CLEAN_MARKER)) {
         // One-shot reset: drop preview data and the stale save on disk.
@@ -488,14 +648,15 @@ void LoadProgress() {
         SaveProgress();
         return;
     }
-    if (!IO::FileExists(SAVE_FILE)) return;
+    string savePath = SaveFilePath();
+    if (!IO::FileExists(savePath)) return;
 
-    Json::Value@ root = Json::FromFile(SAVE_FILE);
+    Json::Value@ root = Json::FromFile(savePath);
     if (root is null || root.GetType() != Json::Type::Object) {
         // Keep the bytes: SaveProgress() copies the file aside before writing a
         // fresh one, so a corrupt or foreign file is never silently destroyed.
         g_saveUnreadable = true;
-        DebugWarn("save", "could not parse " + SAVE_FILE + " | preserving it");
+        DebugWarn("save", "could not parse " + savePath + " | preserving it");
         return;
     }
     if (root.HasKey("version")) {
@@ -586,8 +747,8 @@ void SaveProgress() {
     // once, then continue. Losing the only copy of a season is worse than
     // writing a readable one next to it.
     if (g_saveUnreadable || g_saveNewer) {
-        if (IO::FileExists(SAVE_FILE)) IO::Copy(SAVE_FILE, SAVE_PRESERVED_FILE);
-        g_status = "Old save kept as " + SAVE_PRESERVED_FILE;
+        if (IO::FileExists(SaveFilePath())) IO::Copy(SaveFilePath(), SavePreservedPath());
+        g_status = "Old save kept as " + SavePreservedPath();
         g_saveUnreadable = false;
         g_saveNewer = false;
     }
@@ -630,17 +791,17 @@ void SaveProgress() {
     for (uint i = 0; i < g_badges.Length; i++) badges.Add(g_badges[i]);
     root["badges"] = badges;
 
-    Json::ToFile(SAVE_FILE, root, true);
+    Json::ToFile(SaveFilePath(), root, true);
 }
 
 // Debug helper: keep a plain copy of the local save before experiments.
 void BackupProgress() {
-    if (!IO::FileExists(SAVE_FILE)) {
+    if (!IO::FileExists(SaveFilePath())) {
         g_status = "No local save to back up.";
         return;
     }
-    IO::Copy(SAVE_FILE, SAVE_BACKUP_FILE);
-    g_status = "Save backed up to GoalmasAdvent.backup.json";
+    IO::Copy(SaveFilePath(), SaveBackupPath());
+    g_status = "Save backed up to " + SaveBackupPath();
 }
 
 // Debug helper: clear local progress and restore the selected day to the

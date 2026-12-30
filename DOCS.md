@@ -126,10 +126,11 @@ an admin reset) clears `g_sessionCp` / `g_dayCp`. The worker stores the same
 cumulative total in `day_cp(bucket_date, account_id, day)` and returns it as
 `dayCp` in `/state`; `MAX` keeps a stale client from lowering it.
 
-Milestones are a cosmetic ladder: `MILESTONE_5_CP`, `MILESTONE_10_CP`,
-`MILESTONE_15_CP`, `MILESTONE_30_CP`, `MILESTONE_50_CP`, `MILESTONE_100_CP`,
-`MILESTONE_200_CP`, `MILESTONE_300_CP`, `MILESTONE_500_CP`, collected in
-`g_cpMilestones`. `Calendar.as` derives the last/next milestone,
+Milestones are a cosmetic ladder: `MILESTONE_1_CP`, `MILESTONE_5_CP`,
+`MILESTONE_10_CP`, `MILESTONE_15_CP`, `MILESTONE_30_CP`, `MILESTONE_50_CP`,
+`MILESTONE_75_CP`, `MILESTONE_100_CP`, `MILESTONE_150_CP`,
+`MILESTONE_200_CP`, collected in `g_cpMilestones`
+(1 / 5 / 10 / 15 / 30 / 50 / 75 / 100 / 150 / 200). `Calendar.as` derives the last/next milestone,
 a progress fraction and the display strings from that list. The HUD, day
 details and tile tooltip read those helpers; no badge or point value uses them.
 

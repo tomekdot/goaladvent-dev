@@ -155,9 +155,22 @@ check('/state exposes bucket and day counter',
   /dayCp: Number\(/.test(worker));
 check('whole-day counter table is keyed by bucket',
   /PRIMARY KEY \(bucket_date, account_id, day\)/.test(schema) &&
-  /INSERT INTO day_cp/.test(worker) &&
-  /cp = MAX\(day_cp\.cp, excluded\.cp\)/.test(worker));
-check('admin reset clears the bucket counters', /DELETE FROM day_cp WHERE account_id/.test(worker));
+  /INSERT INTO " \+ t\.dayCp/.test(worker) &&
+  /cp = MAX\(cp, excluded\.cp\)/.test(worker));
+check('admin reset clears the bucket counters', /DELETE FROM " \+ t\.dayCp \+ " WHERE account_id/.test(worker));
+check('seasons resolve to validated table sets',
+  /function resolveSeason/.test(worker) && /function seasonTables/.test(worker) &&
+  /LEGACY_SEASON = "2026"/.test(worker) && /_s" \+ season/.test(worker) &&
+  /MIN_SEASON_YEAR = 2026/.test(worker));
+check('live feed events are season scoped',
+  /FROM " \+ t\.events/.test(worker) &&
+  /INSERT INTO " \+ eventsTable/.test(worker) &&
+  /events: "events" \+ suffix/.test(worker));
+check('client sends the season with state and submit',
+  /&season=" \+ SeasonId\(\)/.test(sync) && /payload\["season"\] = SeasonId\(\)/.test(hunt));
+check('local save is season scoped with legacy 2026 name',
+  /string SaveFilePath\(\)/.test(cal) && /GoalmasAdvent-/.test(cal) &&
+  /SeasonId\(\) == "2026"/.test(cal));
 check('client mirrors the bucket and resets only on change',
   /bucket != g_bucketDate/.test(sync) && /ResetSession\(\);/.test(sync) &&
   /ResetRun\(\);/.test(hunt) && !/if \(g_bufferCp == 0 && g_runCp > 0/.test(hunt));
@@ -180,13 +193,14 @@ const milestoneValues = milestoneDecls.map((decl) => {
   const rhs = (decl.match(/=\s*([^;]+)/) || [])[1].trim();
   return resolveConst(rhs, new Set());
 });
-check('milestone ladder is 1/5/10/15/30/50/100/200/300/500',
-  JSON.stringify(milestoneValues) === JSON.stringify([1, 5, 10, 15, 30, 50, 100, 200, 300, 500]),
+check('milestone ladder is 1/5/10/15/30/50/75/100/150/200',
+  JSON.stringify(milestoneValues) === JSON.stringify([1, 5, 10, 15, 30, 50, 75, 100, 150, 200]),
   milestoneValues.join("/"));
 check('milestones are defined as constants, not UI literals',
   /array<int> g_cpMilestones = \{/.test(cfg) &&
   /MILESTONE_1_CP, MILESTONE_5_CP, MILESTONE_10_CP/.test(cfg) &&
-  /MILESTONE_30_CP, MILESTONE_50_CP, MILESTONE_100_CP/.test(cfg));
+  /MILESTONE_30_CP, MILESTONE_50_CP, MILESTONE_75_CP/.test(cfg) &&
+  /MILESTONE_150_CP, MILESTONE_200_CP/.test(cfg));
 for (const fn of ['LastMilestone', 'NextMilestone', 'MilestoneProgress',
                   'MilestoneText', 'MilestoneSummary']) {
   check('Calendar defines ' + fn, new RegExp(fn + '\\(int cp\\)').test(cal));
@@ -209,8 +223,8 @@ check('milestones shown in HUD, details and tooltip',
   check('milestone display is monotonic', monotonic && milestoneValues.length === 10);
   check('5 CP reaches the first milestone', lastM(5) === 5 && nextM(5) === 10);
   check('10 CP shows 5 to go', lastM(10) === 10 && nextM(10) === 15 && nextM(10) - 10 === 5);
-  check('100 CP shows 200 to go', lastM(100) === 100 && nextM(100) === 200 && nextM(100) - 100 === 100);
-  check('all milestones reached at 500 CP', lastM(500) === 500 && nextM(500) === 0);
+  check('100 CP shows 50 to go', lastM(100) === 100 && nextM(100) === 150 && nextM(100) - 100 === 50);
+  check('all milestones reached at 200 CP', lastM(200) === 200 && nextM(200) === 0);
 }
 check('milestones never change scoring',
   /const int BASE_POINTS = 100/.test(cfg) && /const int FINALE_POINTS = 300/.test(cfg) &&
@@ -227,8 +241,8 @@ check('rate limit is an atomic meta upsert',
 const rateAt = submitFn.indexOf('rate-limited');
 check('rate limit runs before state writes',
   rateAt > 0 && rateAt < submitFn.indexOf('INSERT INTO map_days') &&
-  rateAt < submitFn.indexOf('INSERT INTO players') &&
-  rateAt < submitFn.indexOf('INSERT INTO bounties'));
+  rateAt < submitFn.indexOf('INSERT INTO " + t.players') &&
+  rateAt < submitFn.indexOf('INSERT INTO " + t.bounties'));
 check('submit keeps day and CP bounds',
   /day < 1 \|\| day > DAY_COUNT/.test(submitFn) &&
   /submittedCp <= 0 \|\| submittedCp > MAX_CP/.test(submitFn));
@@ -410,7 +424,7 @@ check('every day tile uses the snowflake marker',
   /if \(day == DAY_COUNT\) return Icons::Trophy;[\s\S]{0,200}return Icons::SnowflakeO;/.test(uias) &&
   !/return Icons::Star;|return Icons::CheckCircle;|return Icons::FlagCheckered;/.test(uias));
 check('server locks day colour on first 15 CP', /CREATE TABLE IF NOT EXISTS day_colours/.test(worker) &&
-  /INSERT OR IGNORE INTO day_colours/.test(worker) && /colourIndex/.test(worker));
+  /INSERT OR IGNORE INTO " \+ t\.dayColours/.test(worker) && /colourIndex/.test(worker));
 check('no moon indicators in UI', !/Icons::MoonO|MoonPhaseName|MoonIlluminationPct|"MOON"/.test(uias));
 check('HUD survives off-season test mode', /if \(S_TestMode\) day = g_selectedDay;/.test(uias) &&
   /int detected = DetectGoalHuntDay\(\)/.test(uias));
@@ -530,9 +544,9 @@ check('save schema version is a named constant', /const int SAVE_SCHEMA_VERSION 
   /root\["version"\] = SAVE_SCHEMA_VERSION;/.test(saveFn));
 check('unreadable or newer save is preserved, not overwritten',
   /g_saveUnreadable = true;/.test(loadFn) && /g_saveNewer = true;/.test(loadFn) &&
-  /IO::Copy\(SAVE_FILE, SAVE_PRESERVED_FILE\);/.test(saveFn));
+  /IO::Copy\(SaveFilePath\(\), SavePreservedPath\(\)\);/.test(saveFn));
 check('load tolerates every array length', /for \(uint i = 0; i < target\.Length && i < arr\.Length; i\+\+\)/.test(src['Calendar.as']));
-check('server colour lock is untouched', /INSERT OR IGNORE INTO day_colours/.test(worker) &&
+check('server colour lock is untouched', /INSERT OR IGNORE INTO " \+ t\.dayColours/.test(worker) &&
   /payload\["colourIndex"\] = day/.test(hunt));
 
 // --- display-only starter bot label -----------------------------------------
@@ -809,6 +823,41 @@ async function workerGuardChecks() {
       freshBucket.json && freshBucket.json.serverDay === 11 && freshBucket.json.dayCp === 0,
       'day ' + (freshBucket.json && freshBucket.json.serverDay) +
       ' / dayCp ' + (freshBucket.json && freshBucket.json.dayCp));
+
+    // --- seasons: 2027 is a fresh board, 2026 stays archived -----------------
+    const seasonSubmit = await call('/submit', {
+      accountId: 'qa-s1', name: 'Season One', day: 10, cpCount: 12,
+      mapUid: '', timeMs: 24000, season: '2027'
+    });
+    check('season submit accepted and echoed',
+      seasonSubmit.status === 200 && seasonSubmit.json && seasonSubmit.json.season === '2027',
+      'HTTP ' + seasonSubmit.status);
+    const seasonState = await call('/state?accountId=qa-s1&season=2027');
+    const seasonRow = (seasonState.json && seasonState.json.days || []).find((d) => d.day === 10);
+    check('2027 board stores the run',
+      seasonState.json && seasonState.json.season === '2027' &&
+      seasonRow && seasonRow.myBestCp === 12 &&
+      (seasonState.json.leaderboard || []).some((p) => p.accountId === 'qa-s1'),
+      seasonRow ? 'best ' + seasonRow.myBestCp : 'no row');
+    check('2027 live feed gets only the season event',
+      seasonState.json && Array.isArray(seasonState.json.events) &&
+      seasonState.json.events.length === 1 &&
+      String(seasonState.json.events[0]).includes('Season One'),
+      JSON.stringify(seasonState.json && seasonState.json.events));
+    const legacyState = await call('/state?accountId=qa-s1');
+    const legacyRow = (legacyState.json && legacyState.json.days || []).find((d) => d.day === 10);
+    check('2026 board stays separate and empty for the new account',
+      legacyState.json && legacyState.json.season === '2026' &&
+      legacyRow && legacyRow.myBestCp === 0 &&
+      !(legacyState.json.leaderboard || []).some((p) => p.accountId === 'qa-s1'));
+    check('2026 live feed never receives the 2027 event',
+      legacyState.json && Array.isArray(legacyState.json.events) &&
+      !legacyState.json.events.some((m) => String(m).includes('Season One')) &&
+      legacyState.json.events.length > 0,
+      'legacy events ' + (legacyState.json && legacyState.json.events.length));
+    const badSeason = await call('/state?accountId=qa-s1&season=1999');
+    check('malformed season falls back to 2026',
+      badSeason.json && badSeason.json.season === '2026');
 
     // Without the server QA flag the off-season window stays closed.
     setClock(Date.UTC(2026, 10, 27));

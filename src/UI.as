@@ -512,7 +512,7 @@ void RenderDayGrid() {
             "Best: " + tostring(best) + " CP | " + CpTierLabel(tier) + "\n" +
             milestoneLine + "\n" +
             MilestoneSummary(best) + "\n" +
-            g_hints[day - 1]);
+            DayHint(day));
         }
     }
     UI::SetCursorPos(vec2(origin.x, origin.y + 5.0f * tileH + 4.0f * spacing));
@@ -599,7 +599,7 @@ void RenderDayDetails() {
     bool locked = !IsOffDay(day) && !DayUnlocked(day);
 
     UI::PushFontSize(FS_TITLE);
-    TextTone(TextMain(), "DAY " + tostring(day) + " | " + g_titles[day - 1]);
+    TextTone(TextMain(), "DAY " + tostring(day) + " | " + DayTitle(day));
     UI::PopFontSize();
     vec4 statusCol = DayStatusColour(day);
     string status = DayStatusText(day);
@@ -637,7 +637,7 @@ void RenderDayDetails() {
     if (locked) {
         UI::TextDisabled("This gift opens on December " + tostring(day) + ".");
     } else if (!IsOffDay(day)) {
-        UI::TextWrapped(g_hints[day - 1]);
+        UI::TextWrapped(DayHint(day));
     }
 }
 
@@ -694,7 +694,7 @@ void RenderDayBar(int day) {
 
     // The day title keeps its space; the action takes the rest, up to 70%.
     // A right inset keeps the button off the border instead of being clipped.
-    string dayTitle = "DAY " + tostring(day) + " | " + g_titles[day - 1];
+    string dayTitle = "DAY " + tostring(day) + " | " + DayTitle(day);
     float titleMeasure = UI::MeasureString(dayTitle, null, FS_BODY).x;
     float minTitleW = titleMeasure + gap;
     if (minTitleW > contentW * 0.55f) minTitleW = contentW * 0.55f;
@@ -799,7 +799,8 @@ void RenderCalendarGrid(float w, float hReserve) {
     int gridFlags = UI::WindowFlags::NoScrollbar | UI::WindowFlags::NoScrollWithMouse;
     if (UI::BeginChild("##goaladventCalendarGrid", vec2(w, hReserve), UI::ChildFlags::None, gridFlags)) {
         DrawSectionHeader("ADVENT CALENDAR",
-                          "OPENED | " + tostring(OpenedCount()) + " / " + tostring(DAY_COUNT));
+                          SeasonLabel() + " | OPENED | " +
+                          tostring(OpenedCount()) + " / " + tostring(DAY_COUNT));
         UI::SetItemTooltip("REST = Pursuit night | FINAL = day " + tostring(DAY_COUNT) +
                            " finale | DONE = completed | gray snowflake = not revealed");
         RenderDayGrid();
@@ -969,7 +970,8 @@ int MyBoardRank() {
 
 void RenderLeaderboardTab() {
     int rank = MyBoardRank();
-    DrawSectionHeader("LEADERBOARD", tostring(int(g_boardNames.Length)) + " players" +
+    DrawSectionHeader("LEADERBOARD", "SEASON " + SeasonId() + " | " +
+                      tostring(int(g_boardNames.Length)) + " players" +
                       (rank > 0 ? " | you #" + tostring(rank) : ""));
     if (g_boardNames.Length == 0) {
         UI::TextDisabled("No entries yet. They appear after the first submitted run.");
@@ -1153,7 +1155,7 @@ void RenderBountyTab() {
             // A snowflake in that day's colour reveals the colour day by day.
             TextTone(DayColour(day), Icons::SnowflakeO);
             UI::SameLine(0, 6.0f * UiK());
-            string dayTitle = IsOffDay(day) ? "Pursuit night" : g_titles[day - 1];
+            string dayTitle = IsOffDay(day) ? "Pursuit night" : DayTitle(day);
             if (IsOffDay(day)) UI::TextDisabled(dayTitle);
             else TextTone(TextMain(), dayTitle);
             string snowLine = SnowflakeRevealed(day)
@@ -1558,7 +1560,10 @@ void RenderDashboard() {
     PushDashboardStyle();
     // Flat title bar like Map Search and Moon Phase Calendar: no outline, no
     // collapse arrow, and the title band painted in the window colour so it
-    // does not read as a separate darker strip.
+    // does not read as a separate darker strip. Exact integer FramePadding.y
+    // during Begin() matches event-calendar-dev and avoids a 1px subpixel seam.
+    vec2 prevFramePad = UI::GetStyleVarVec2(UI::StyleVar::FramePadding);
+    UI::PushStyleVar(UI::StyleVar::FramePadding, vec2(prevFramePad.x, 4.0f));
     UI::PushStyleVar(UI::StyleVar::WindowBorderSize, 0.0f);
     UI::PushStyleColor(UI::Col::TitleBg, g_palette.windowBg);
     UI::PushStyleColor(UI::Col::TitleBgActive, g_palette.windowBg);
@@ -1574,12 +1579,14 @@ void RenderDashboard() {
     // One push/pop pair for the whole window, no early return: Openplanet has
     // to see the matching pop after End(), and the static QA counts the text.
     if (open) {
+        UI::PushStyleVar(UI::StyleVar::FramePadding, prevFramePad);
         RenderSnowOverlay(S_SnowOverlay ? S_SnowCount : 0, S_SnowOpacity);
         RenderWorkspace();
+        UI::PopStyleVar();
     }
     UI::End();
     UI::PopStyleColor(4);
-    UI::PopStyleVar();
+    UI::PopStyleVar(2);
     PopDashboardStyle();
 }
 
@@ -1633,6 +1640,8 @@ string MapCpStatus() {
 
 void RenderGoalHuntHud() {
     if (!S_ShowHud) return;
+    // Driving overlay only: hide in menus, server screens and the editor.
+    if (!InActiveRace()) return;
     // A local server never scores, so the in-race panel has nothing to report.
     if (IsLocalServer()) return;
     ApplyUiScale();

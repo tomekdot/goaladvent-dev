@@ -435,7 +435,8 @@ void SyncState() {
     if (ApiUrl().Length == 0) return;
 
     g_syncing = true;
-    string url = ApiUrl() + "/state?accountId=" + Net::UrlEncode(AccountId());
+    string url = ApiUrl() + "/state?accountId=" + Net::UrlEncode(AccountId()) +
+                 "&season=" + SeasonId();
     Net::HttpRequest@ req = Net::HttpGet(url);
     if (req is null) {
         g_lastSyncOk = false;

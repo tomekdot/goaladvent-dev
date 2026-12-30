@@ -110,7 +110,7 @@ bool S_ShowSnowflakeToken = true;
 [Setting category="Appearance" name="Show day details" description="Show the day details strip next to the calendar. Off = full-width calendar only."]
 bool S_ShowDayDetails = false;
 
-[Setting category="Appearance" name="In-race HUD" description="Show the compact Goal Hunt panel while driving. Off by default; the dashboard carries the same numbers."]
+[Setting category="Appearance" name="In-race HUD" description="Show the compact Goal Hunt panel only while inside a race session. Off by default; the dashboard carries the same numbers."]
 bool S_ShowHud = false;
 
 [Setting category="Appearance" name="Traditional tiles" description="Colour each calendar tile surface by its state: gold premiere/finale, emerald completed, crimson action, purple rest, gray locked. Off = uniform frosted glass."]
@@ -128,7 +128,7 @@ int S_MapDayOverride = 0;
 
 
 // Debug overlay only. info.toml is the real version source; keep this in sync.
-const string PLUGIN_VERSION = "1.2.0-dev";
+const string PLUGIN_VERSION = "1.3.0";
 
 // ---------------------------------------------------------------------------
 // Tuning
@@ -158,14 +158,14 @@ const int MILESTONE_10_CP = GOAL_CP;
 const int MILESTONE_15_CP = 15;
 const int MILESTONE_30_CP = 30;
 const int MILESTONE_50_CP = 50;
+const int MILESTONE_75_CP = 75;
 const int MILESTONE_100_CP = 100;
+const int MILESTONE_150_CP = 150;
 const int MILESTONE_200_CP = 200;
-const int MILESTONE_300_CP = 300;
-const int MILESTONE_500_CP = 500;
 array<int> g_cpMilestones = {
     MILESTONE_1_CP, MILESTONE_5_CP, MILESTONE_10_CP, MILESTONE_15_CP,
-    MILESTONE_30_CP, MILESTONE_50_CP, MILESTONE_100_CP,
-    MILESTONE_200_CP, MILESTONE_300_CP, MILESTONE_500_CP
+    MILESTONE_30_CP, MILESTONE_50_CP, MILESTONE_75_CP, MILESTONE_100_CP,
+    MILESTONE_150_CP, MILESTONE_200_CP
 };
 
 // Run tiers are cosmetic only: bronze starts at GOAL_CP, silver and gold are
@@ -306,17 +306,22 @@ string S_SharedFolder = "";
 [Setting category="Event" name="Event server keyword" description="Part of the event server name or login. Empty = accept any server (testing)."]
 string S_EventServerKeyword = "pursuit";
 
-[Setting category="Event" name="Allowed titlepacks" description="Comma-separated TitleIds where detection may run, e.g. Pursuit,PursuitStadium. Empty = allow any titlepack."]
-string S_AllowedTitlepacks = "Pursuit,PursuitStadium";
+[Setting category="Event" name="Allowed titlepacks" description="Comma-separated TitleIds where detection may run, e.g. Pursuit, PursuitStadium. Spaces after commas are ignored. Empty = allow any titlepack."]
+string S_AllowedTitlepacks = "Pursuit, PursuitStadium";
+
+// One season control. The event window itself is always 1-25 December; this
+// only decides WHICH December the calendar renders (weekday rest days, moon
+// phases and the finale code). The shipped dev build points at the next season
+// so it is ready to test; clear the field for the automatic current season.
+[Setting category="Event" name="Event year" description="Season year shown by the calendar, e.g. 2027. Empty = automatic (the December season of the current date; January looks one year back). This changes the calendar display only; the server clock still decides unlocks and scoring."]
+string S_EventYear = "2027";
 
 // ---------------------------------------------------------------------------
 // Storage
 // ---------------------------------------------------------------------------
-const string SAVE_FILE = IO::FromStorageFolder("GoalmasAdvent.json");
-const string SAVE_BACKUP_FILE = IO::FromStorageFolder("GoalmasAdvent.backup.json");
-// A save this build could not read (corrupt, or written by a newer plugin) is
-// copied here before anything overwrites it. Never remove this key.
-const string SAVE_PRESERVED_FILE = IO::FromStorageFolder("GoalmasAdvent.preserved.json");
+// Save paths are season-aware functions in Calendar.as (SaveFilePath and
+// friends): the 2026 season keeps the legacy GoalmasAdvent.json, later seasons
+// use GoalmasAdvent-<year>.json so a new season never reads the old board save.
 // Save schema is append-only. Every key written since 1.0.0 must keep being
 // written and read: players upgrade in place, nobody tolerates a wiped season.
 const int SAVE_SCHEMA_VERSION = 2;
@@ -379,6 +384,9 @@ string g_lastTopEvent = "";
 // Last seen QA preview mode. Leaving the preview reloads the real save instead
 // of keeping the mock arrays that S_QaPreview filled in memory.
 int g_lastQaPreview = -1;
+// Season (Event year) whose save file and server board are currently loaded.
+// SyncSeasonSwitch() reloads everything when the year setting changes.
+string g_loadedSeason = "";
 // True while the arrays hold mock data. SaveProgress() refuses to write until
 // ResetProgress() reloads the real save, so an unload cannot persist a preview.
 bool g_previewActive = false;
